@@ -9,9 +9,9 @@ const FACHFARBE = (D && D.farben) || {};   // Kühl & Warm: FSWI/PROG kühl, QM/
 const FACHSCHEMA = {
   Fallstudie:    {p50:'#eff6ff', p100:'#dbeafe', p300:'#93c5fd', p600:'#2563eb', p800:'#1e40af'},
   Programmier:{p50:'#f5f3ff', p100:'#ede9fe', p300:'#c4b5fd', p600:'#7c3aed', p800:'#5b21b6'},
-  Tableau:       {p50:'#f1f6ec', p100:'#dfeacf', p300:'#a9c48f', p600:'#3a6e2f', p800:'#26491f'},
-  Quantitative:  {p50:'#fff1f2', p100:'#ffe4e6', p300:'#fda4af', p600:'#e11d48', p800:'#9f1239'},
-  Entscheidung:  {p50:'#fff7ed', p100:'#ffedd5', p300:'#fdba74', p600:'#f97316', p800:'#9a3412'}
+  Tableau:       {p50:'#f0f8e9', p100:'#e1f2d2', p300:'#a5d08e', p600:'#488331', p800:'#2c5a21'},
+  Quantitative:  {p50:'#fff1f2', p100:'#ffe4e6', p300:'#fda4af', p600:'#d70c43', p800:'#9f1239'},
+  Entscheidung:  {p50:'#fff7ed', p100:'#ffedd5', p300:'#fdba74', p600:'#dc5500', p800:'#9a3412'}
 };
 const fachSchema = n => FACHSCHEMA[Object.keys(FACHSCHEMA).find(k => String(n).includes(k))] || FACHSCHEMA.Fallstudie;
 function statusleisteFaerben(farbe){
@@ -590,7 +590,7 @@ function spielePodcast(fi, nr){
   // je nach Server nach ein paar Sekunden ab. (Herunterladen erlaubt die Artifact-Seite für MP3 nicht.)
   fetch(p.pfad).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => {
     if (!box.isConnected) return;
-    const url = URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' }));
+    const url = URL.createObjectURL(new Blob([b], { type: p.pfad.endsWith('.m4a') ? 'audio/mp4' : 'audio/mpeg' }));
     a.src = url; a.hidden = false; info.hidden = true;
     a.playbackRate = rate; a.play().catch(() => {});
   }).catch(() => { info.textContent = 'Konnte nicht geladen werden (nur mit Internet).'; });
