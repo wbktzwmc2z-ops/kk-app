@@ -46,7 +46,7 @@ const speicher = {
 function inline(s){
   return String(s ?? '').split(/(`[^`]+`)/).map(p => /^`[^`]+`$/.test(p)
     ? '<code>' + esc(p.slice(1,-1)) + '</code>'
-    : esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')).join('');
+    : esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\\([*|_])/g, '$1')).join('');
 }
 
 /* Quiz-Text: kurzer Code bleibt im Satz, längerer Code wird ein eigener Block mit sinnvollen Umbrüchen:
@@ -150,6 +150,18 @@ function formelHtml(code){
 }
 
 /* ---------- Lernzettel lesen (gleicher Leser wie im Dashboard) ---------- */
+// „1. … 2. … 3. …“ in einer Zeile: als Schritte untereinander, sonst null
+function schritte(t){
+  const teile = [];
+  let rest = ' ' + t, n = 1;
+  for (;; n++) {
+    const a = rest.indexOf(` ${n}. `); if (a < 0) break;
+    teile.push(rest.slice(0, a)); rest = rest.slice(a + ` ${n}. `.length);
+  }
+  return n > 3 ? {vor: teile[0].trim(), liste: [...teile.slice(1), rest].map(x => x.trim())} : null;
+}
+const BOXSYM = Object.fromEntries(Object.entries({def:'M7 4h10v16l-5-4-5 4z', note:'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z',
+  warn:'M12 4L2.8 19.5h18.4zM12 10v4.5M12 17v.01', ex:'M4 20l1-4.5L16.5 4 20 7.5 8.5 19z'}).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`]));
 function md(src){
   const zeilen = [];
   let imCode = false;
@@ -182,7 +194,7 @@ function md(src){
     if (/^\|/.test(t)) {
       const rows = [];
       while (i < zeilen.length && /^\s*\|/.test(zeilen[i])) rows.push(zeilen[i++].trim());
-      const zellen = r => r.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => inline(c.trim()));
+      const zellen = r => r.replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(c => inline(c.trim().replace(/\\\|/g, '|')));
       const daten = rows.filter(r => !/^\|[\s\-:|]+\|$/.test(r));
       out.push('<div class="tabwrap"><table><thead><tr>' + zellen(daten[0]).map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>' +
         daten.slice(1).map(r => '<tr>' + zellen(r).map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>');
@@ -195,7 +207,7 @@ function md(src){
       const bm = qt.match(/^\*\*(Definition|Merke|Klausurfalle|Beispiel|Tipp|Achtung)\s*:?\*\*\s*:?\s*([\s\S]*)$/i);
       if (bm) {
         const art = {definition:'def', merke:'note', tipp:'note', klausurfalle:'warn', achtung:'warn', beispiel:'ex'}[bm[1].toLowerCase()];
-        out.push(`<div class="box ${art}"><span class="lbl">${esc(bm[1])}</span><p>${inline(bm[2])}</p></div>`);
+        out.push(`<div class="box ${art}"><span class="lbl">${BOXSYM[art]}${esc(bm[1])}</span><p>${inline(bm[2])}</p></div>`);
       } else out.push('<blockquote>' + inline(qt) + '</blockquote>');
       continue;
     }
@@ -207,6 +219,8 @@ function md(src){
         while (i < zeilen.length && zeilen[i].trim() && !istBlock(zeilen[i])) text += ' ' + zeilen[i++].trim();
         items.push('<li>' + inline(text) + '</li>');
       }
+      const einzeln = nummeriert && items.length === 1 && schritte(t);
+      if (einzeln && !einzeln.vor) { out.push('<ol>' + einzeln.liste.map(x => '<li>' + inline(x) + '</li>').join('') + '</ol>'); continue; }
       out.push(nummeriert ? `<ol start="${parseInt(m[1])}">${items.join('')}</ol>` : `<ul>${items.join('')}</ul>`);
       continue;
     }
@@ -216,38 +230,39 @@ function md(src){
     let am;
     if ((am = at.match(/^Klausurrelevant:\s*(.*)$/))) out.push(`<p class="relevanz"><b>Klausurrelevant</b> ${inline(am[1])}</p>`);
     else if ((am = at.match(/^Alltagsbeispiel:\s*(.*)$/))) out.push(`<p class="alltag"><b>Alltagsbeispiel</b> ${inline(am[1])}</p>`);
+    else if ((am = schritte(at))) out.push(`<p>${inline(am.vor)}</p><ol>${am.liste.map(x => '<li>' + inline(x) + '</li>').join('')}</ol>`);
     else out.push('<p>' + inline(at) + '</p>');
   }
   return out.join('\n');
 }
 function zettelCss(s){
   const mono = 'ui-monospace,SFMono-Regular,Menlo,monospace';
-  const lbl = `font:600 .72em/1 ${mono};letter-spacing:.09em;text-transform:uppercase`;
+  const lbl = 'font-size:.86em;font-weight:700;line-height:1.3';
+  const dunkel = '--fach-text:color-mix(in srgb,var(--fach) 50%,#fff);--c-def:#7fb0e6;--c-note:#6cc79a;--c-warn:#ff9a6e;--c-ex:#b79cec';
   return `
-${s}{--fach-text:color-mix(in srgb,var(--fach) 72%,var(--ink));--c-def:#2f6fb0;--c-note:#2f8a5f;--c-warn:#b4532a;--c-ex:#7a5bb5}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) ${s}{--c-def:#7fb0e6;--c-note:#6cc79a;--c-warn:#e8895c;--c-ex:#b79cec}}
-:root[data-theme="dark"] ${s}{--c-def:#7fb0e6;--c-note:#6cc79a;--c-warn:#e8895c;--c-ex:#b79cec}
-${s} h1{font-size:1.45em;line-height:1.2;letter-spacing:-.02em;margin:0 0 .6em;padding:.55em .8em;border-radius:.8em;text-wrap:balance;
-  background:color-mix(in srgb,var(--fach) 9%,transparent);border:1px solid color-mix(in srgb,var(--fach) 24%,transparent)}
-${s} h2{font-size:1.1em;margin:1.4em 0 .5em;display:flex;align-items:center;gap:.5em}
-${s} h2::before{content:"";width:.55em;height:.55em;border-radius:.18em;background:var(--fach);flex:none}
-${s} h3,${s} h4{font-size:.98em;margin:1.1em 0 .3em;color:var(--fach-text)}
-${s} .relevanz{display:inline-block;margin:0 0 1em;padding:.35em .85em;border-radius:.8em;font-size:.88em;background:color-mix(in srgb,var(--fach) 12%,transparent);color:var(--fach-text)}
-${s} .alltag{margin:0 0 .9em;padding:.6em .85em;border-radius:.8em;background:color-mix(in srgb,var(--muted) 10%,transparent)}
-${s} .alltag b{${lbl};display:block;color:var(--muted);margin-bottom:.4em}
-${s} .box{--c:var(--fach);margin:0 0 .85em;padding:.7em .9em;border-radius:.8em;
-  background:color-mix(in srgb,var(--c) 10%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
-${s} .box.def{--c:var(--c-def)} ${s} .box.note{--c:var(--c-note)} ${s} .box.warn{--c:var(--c-warn)} ${s} .box.ex{--c:var(--c-ex)}
-${s} .box .lbl{${lbl};display:block;margin-bottom:.45em;color:color-mix(in srgb,var(--c) 75%,var(--ink))}
-${s} .box p{margin:0 0 .3em} ${s} .box p:last-child{margin:0}
-${s} code{font:.88em/1.45 ${mono};padding:.1em .38em;border-radius:.35em;background:color-mix(in srgb,var(--fach) 10%,transparent)}
-${s} .code{margin:0 0 .9em;border:1px solid var(--line);border-radius:.8em;overflow:hidden;background:var(--panel)}
-${s} .code .sp{${lbl};padding:.45em .9em;color:var(--muted);border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--fach) 8%,transparent)}
-${s} .code pre{margin:0;padding:.75em .9em;overflow-x:auto;white-space:pre}
+${s}{--fach-text:color-mix(in srgb,var(--fach) 78%,var(--ink));--c-def:#2f6fb0;--c-note:#2f8a5f;--c-warn:#c2491d;--c-ex:#7a5bb5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) ${s}{${dunkel}}}
+:root[data-theme="dark"] ${s}{${dunkel}}
+${s} h1{font-size:1.75em;line-height:1.15;letter-spacing:-.025em;font-weight:800;margin:0 0 .5em;text-wrap:balance}
+${s} h2{font-size:1.25em;letter-spacing:-.015em;margin:1.6em 0 .5em}
+${s} h3,${s} h4{font-size:1em;margin:1.1em 0 .3em;color:var(--fach-text)}
+${s} li::marker{color:var(--fach-text);font-weight:600}
+${s} .relevanz{margin:0 0 1em;color:var(--muted);font-size:.94em} ${s} .relevanz b{color:var(--fach-text)}
+${s} .alltag{margin:0 0 .9em;padding:.75em .95em;border-radius:.8em;background:color-mix(in srgb,var(--muted) 10%,transparent)}
+${s} .alltag b{${lbl};display:block;color:var(--muted);margin-bottom:.25em}
+${s} .box{--c:var(--fach);margin:0 0 .85em;padding:.75em .95em;border-radius:.8em;background:color-mix(in srgb,var(--c) 10%,transparent)}
+${s} .box.def{--c:var(--c-def)} ${s} .box.note{--c:var(--c-note)} ${s} .box.warn{--c:var(--c-warn);background:color-mix(in srgb,var(--c) 14%,transparent)} ${s} .box.ex{--c:var(--c-ex)}
+${s} .box .lbl{${lbl};display:flex;align-items:center;gap:.4em;margin-bottom:.3em;color:color-mix(in srgb,var(--c) 85%,var(--ink))}
+${s} .box .lbl svg{width:1.2em;height:1.2em;flex:none;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+${s} .box p{margin:0 0 .3em} ${s} .box p:last-child{margin:0 !important}
+${s} code{font:.88em/1.45 ${mono};padding:.1em .36em;border-radius:.35em;background:color-mix(in srgb,var(--fach) 10%,transparent)}
+${s} .code{margin:0 0 .9em;border:0;border-radius:.8em;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,transparent)}
+${s} .code .sp{${lbl};font-size:.78em;padding:.8em 1.2em 0;color:var(--muted);border:0;background:none}
+${s} .code pre{margin:0;padding:.7em .95em;overflow-x:auto;white-space:pre}
+${s} .code .sp + pre{padding-top:.4em}
 ${s} pre code{font-size:.9em;padding:0;background:none}
-${s} .formel{margin:0 0 .9em;padding:.7em .9em;border-radius:.8em;background:color-mix(in srgb,var(--fach) 8%,transparent);border:1px solid color-mix(in srgb,var(--fach) 35%,transparent)}
-${s} .formel .lbl{${lbl};display:block;margin-bottom:.45em;color:var(--fach-text)}
-${s} .formel{overflow-x:auto}
+${s} .formel{margin:0 0 .9em;padding:.75em .95em;border-radius:.8em;border:0;overflow-x:auto;background:color-mix(in srgb,var(--fach) 9%,transparent)}
+${s} .formel .lbl{${lbl};display:block;margin-bottom:.3em;color:var(--fach-text)}
 ${s} .formel .fzeilen{display:grid;grid-template-columns:max-content max-content minmax(0,1fr);column-gap:.5em;align-items:baseline;font:13px/1.6 ${mono}}
 @media (min-width:600px){${s} .formel .fzeilen{font-size:14.5px}}
 ${s} .formel .c{padding:.1em 0}
@@ -264,11 +279,14 @@ ${s} .formel .fnote{font:12px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;co
 ${s} .formel .fn{font:12px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--muted);padding-left:1.4em}
 ${s} .formel .flab{font:600 12px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--fach-text)}
 ${s} .formel .flab.ein{padding-left:1.4em}
-${s} table{border-collapse:separate;border-spacing:0;min-width:100%;border:1px solid var(--line);border-radius:.7em;overflow:hidden;font-size:.92em}
-${s} th{font-size:.78em;letter-spacing:.05em;text-transform:uppercase;color:var(--fach-text);background:color-mix(in srgb,var(--fach) 9%,transparent);padding:.5em .7em;border-bottom:1px solid var(--line);text-align:left}
-${s} td{padding:.45em .7em;border-bottom:1px solid var(--line);vertical-align:top}
+${s} table{border-collapse:collapse;min-width:100%;border:0;border-radius:0;font-size:.94em}
+${s} th{font-size:.86em;font-weight:600;letter-spacing:0;text-transform:none;text-align:left;color:var(--muted);background:none;padding:.35em .8em .35em 0;border-bottom:1.5px solid color-mix(in srgb,var(--fach) 40%,transparent)}
+${s} td{padding:.5em .8em .5em 0;border-bottom:1px solid var(--line);vertical-align:top}
+${s} td:first-child{font-weight:600}
 ${s} tr:last-child td{border-bottom:0}
-${s} blockquote{margin:0 0 .9em;padding:.2em .9em;border-left:3px solid var(--fach);color:var(--muted)}
+${s} blockquote{margin:0 0 .9em;padding:.75em .95em;border:0;border-radius:.8em;color:inherit;background:color-mix(in srgb,var(--muted) 10%,transparent)}
+${s}.cheat{line-height:1.42} ${s}.cheat h1{font-size:1.5em} ${s}.cheat .code .sp,${s}.cheat .formel > .lbl{display:none} ${s}.cheat .code .sp + pre{padding-top:.7em} ${s}.cheat td{padding-block:.34em}
+${s}.cheat li{margin:.15em 0}
 `;
 }
 document.getElementById('zettelStil').textContent = zettelCss('.md');
@@ -635,6 +653,7 @@ function zeigeZettel(fi, nr, kurz){
   $('#leserTitel').textContent = f.kurz + ' · ' + (kurz ? 'Cheat Sheet' : 'Lernzettel');
   const inhalt = $('#leserInhalt');
   inhalt.style.setProperty('--fach', fachFarbe(f.name));
+  inhalt.classList.toggle('cheat', !!kurz);
   inhalt.innerHTML = md(z.text);
   $('#leser').hidden = false; $('#leser').scrollTop = 0; leseStart = Date.now();
   document.body.style.overflow = 'hidden';
