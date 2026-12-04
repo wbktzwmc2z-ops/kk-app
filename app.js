@@ -1,4 +1,30 @@
 
+// Feine Liniensymbole wie im Dashboard (Klasse .ico)
+const ICO = Object.fromEntries(Object.entries({
+  vor:'<path d="M9 5l7 7-7 7"/>', zu:'<path d="M6 6l12 12M18 6L6 18"/>',
+  ohr:'<path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6.5" rx="2"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="2"/>',
+  melden:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', haken:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'
+}).map(([k, v]) => [k, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + v + '</svg>']));
+// Gleitende Umschalter wie im Dashboard: die helle Fläche gleitet unter den gewählten Knopf
+function gleitMarke(seg, gewaehlt){
+  if (!seg) return;
+  let m = seg.querySelector(':scope > .gmark'), mit = true;
+  if (!m) { m = document.createElement('span'); m.className = 'gmark'; seg.prepend(m); seg.classList.add('gleit'); mit = false; }
+  const on = seg.querySelector(':scope > ' + gewaehlt);
+  if (!on || !on.offsetWidth) { m.style.opacity = 0; return; }
+  if (!mit || m.style.opacity === '0') m.style.transition = 'none';
+  m.style.opacity = 1; m.style.width = on.offsetWidth + 'px'; m.style.height = on.offsetHeight + 'px';
+  m.style.transform = `translate(${on.offsetLeft}px,${on.offsetTop}px)`;
+  if (m.style.transition) { m.offsetWidth; m.style.transition = ''; }
+}
+function gleitAlle(){
+  document.querySelectorAll('.fachsprung, .chips.segment').forEach(s => gleitMarke(s, '.chip[aria-pressed="true"]'));
+  gleitMarke(document.querySelector('nav.tabs'), 'a[aria-current="page"]');
+}
+let gleitGeplant = false;
+const gleitBald = () => { if (!gleitGeplant) { gleitGeplant = true; requestAnimationFrame(() => { gleitGeplant = false; gleitAlle(); }); } };
+new MutationObserver(gleitBald).observe(document.documentElement, {subtree:true, childList:true, attributes:true, attributeFilter:['aria-pressed','aria-current','hidden']});
+addEventListener('resize', gleitBald);
 const D = window.__KK_DATEN || null;
 
 /* ---------- Hilfen ---------- */
@@ -331,7 +357,7 @@ function tag1Html(){
   <p class="sub" style="margin:-4px 0 8px">${fertig} von ${l.length} Themen geschafft · je ${TAG1_FRAGEN} Fragen, wie im Lernplan</p>
   <ul class="liste">${l.map(({fi, f, t, st, anzahl}) => {
     const aktion = `quizStarten(${fi}, ${Math.min(Math.max(TAG1_FRAGEN, st.ziel), anzahl)}, '${t.nr}')`;
-    return `<li class="vorschlag${st.fertig ? ' erledigt' : ''}" style="--f:${fachFarbe(f.name)};cursor:pointer" role="button" tabindex="0" onclick="${aktion}" onkeydown="if(event.key==='Enter'){${aktion}}"><span class="tag">${esc(f.kurz)} ${esc(t.nr)}</span><span class="txt">${esc(t.titel)}<div class="klein">${st.fertig ? '✓ erledigt' : `${st.n} von ${st.ziel} Fragen`}</div></span><span class="pfeil" aria-hidden="true">${st.fertig ? '✓' : '→'}</span></li>`;
+    return `<li class="vorschlag${st.fertig ? ' erledigt' : ''}" style="--f:${fachFarbe(f.name)};cursor:pointer" role="button" tabindex="0" onclick="${aktion}" onkeydown="if(event.key==='Enter'){${aktion}}"><span class="tag">${esc(f.kurz)} ${esc(t.nr)}</span><span class="txt">${esc(t.titel)}<div class="klein">${st.fertig ? '✓ erledigt' : `${st.n} von ${st.ziel} Fragen`}</div></span><span class="pfeil" aria-hidden="true">${st.fertig ? ICO.haken : ICO.vor}</span></li>`;
   }).join('')}</ul></section>`;
 }
 function heuteGeuebt(f, t){
@@ -491,7 +517,7 @@ function seiteHeute(){
         const hatZettel = f.cheats.some(z => z.nr === t.nr) || f.zettel.some(z => z.nr === t.nr);
         const aktion = n ? `quizStarten(${fi}, Math.min(quizLaenge, ${n}), '${t.nr}')` : hatZettel ? `zeigeZettel(${fi}, '${t.nr}', ${f.cheats.some(z => z.nr === t.nr)})` : '';
         const hinweis = n ? `${n} Fragen` : hatZettel ? 'noch keine Fragen, Zettel öffnen' : 'noch keine Fragen';
-        return `<li style="--f:${fachFarbe(f.name)}${aktion ? ';cursor:pointer' : ''}"${aktion ? ` role="button" tabindex="0" onclick="${aktion}" onkeydown="if(event.key==='Enter'){${aktion}}"` : ''}><span class="tag">${esc(f.kurz)} ${t.nr}</span><span class="txt">${esc(t.titel)}<div class="klein">${(g => g.n ? `heute geübt: ${Math.round(g.r / g.n * 100)} % (ab 80 % erledigt)` : t.naechsteWdh ? 'fällig seit ' + datumKurz(t.naechsteWdh) : 'fällig')(heuteGeuebt(f, t))} · <span class="pill ${t.status}">${t.status}</span> · ${hinweis}</div></span>${aktion ? '<span class="pfeil" aria-hidden="true">→</span>' : ''}</li>`;
+        return `<li style="--f:${fachFarbe(f.name)}${aktion ? ';cursor:pointer' : ''}"${aktion ? ` role="button" tabindex="0" onclick="${aktion}" onkeydown="if(event.key==='Enter'){${aktion}}"` : ''}><span class="tag">${esc(f.kurz)} ${t.nr}</span><span class="txt">${esc(t.titel)}<div class="klein">${(g => g.n ? `heute geübt: ${Math.round(g.r / g.n * 100)} % (ab 80 % erledigt)` : t.naechsteWdh ? 'fällig seit ' + datumKurz(t.naechsteWdh) : 'fällig')(heuteGeuebt(f, t))} · <span class="pill ${t.status}">${t.status}</span> · ${hinweis}</div></span>${aktion ? '<span class="pfeil" aria-hidden="true">' + ICO.vor + '</span>' : ''}</li>`;
       }).join('')}</ul>`
     : '<p class="leer">Heute ist nichts fällig. Ein Quiz über alles Gelernte geht trotzdem.</p>';
   const klausuren = FAECHER.filter(f => f.klausur).map(f => tageBis(f.klausur)).filter(n => n >= 0);
@@ -573,7 +599,7 @@ function fachInhaltHtml(){
     const zettel = nrs.map(nr => {
       const z = f.zettel.find(x => x.nr === nr), c = f.cheats.find(x => x.nr === nr);
       return `<li class="zrow"><div class="zkopf"><span class="nr">${nr}</span><span class="t">${esc((z || c).titel.replace(/^\d+\s*[_.:-]?\s*/, ''))}</span></div>
-        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK && (f.podcasts || []).some(p => p.nr === nr) ? `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}')">🎧 Podcast anhören</button>` : ''}</div></li>`;
+        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK && (f.podcasts || []).some(p => p.nr === nr) ? `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}')">${ICO.ohr} Podcast anhören</button>` : ''}</div></li>`;
     }).join('');
     // 2. Themen mit Status (weniger wichtig), Schwächen darunter
     const themen = f.themen.map(t => `<li><span class="nr">${t.nr}</span><span class="t">${esc(t.titel)}${istFaellig(f, t) ? ' <span class="countdown warn">fällig</span>' : ''}</span><span class="pill ${t.status}">${t.status}</span></li>`).join('');
@@ -597,7 +623,7 @@ function spielePodcast(fi, nr){
   const f = FAECHER[fi], p = (f.podcasts || []).find(x => x.nr === nr); if (!p) return;
   let box = document.getElementById('podspieler');
   if (!box) { box = document.createElement('div'); box.id = 'podspieler'; box.className = 'podspieler'; document.body.appendChild(box); }
-  box.innerHTML = `<div class="kopf"><b>🎧 ${esc(f.kurz)} ${esc(nr)}</b><span>${esc(p.titel)}</span><button type="button" aria-label="Schließen" onclick="this.closest('.podspieler').remove()">✕</button></div>
+  box.innerHTML = `<div class="kopf"><b>🎧 ${esc(f.kurz)} ${esc(nr)}</b><span>${esc(p.titel)}</span><button type="button" aria-label="Schließen" onclick="this.closest('.podspieler').remove()">${ICO.zu}</button></div>
     <p class="podlaedt">Wird geladen …</p><audio controls playsinline preload="auto" hidden></audio>
     <div class="tempo">${[1, 1.25, 1.5, 2].map(t => `<button type="button" data-t="${t}">${String(t).replace('.', ',')}×</button>`).join('')}</div>`;
   const a = box.querySelector('audio'), info = box.querySelector('.podlaedt');
@@ -728,14 +754,14 @@ function vorschlaege(){
 }
 function vorschlagKnopf(v, haupt){
   if (v.alle) return haupt
-    ? `<button class="haupt" type="button" onclick="quizStarten('alle', quizLaenge)"><span><span class="vfach" style="--f:var(--ink)">MIX</span>Alle Fächer gemischt<small>${esc(v.grund)}</small></span><span class="pfeil">→</span></button>`
-    : `<li class="vorschlag" style="cursor:pointer" role="button" tabindex="0" onclick="quizStarten('alle', quizLaenge)"><span class="tag">MIX</span><span class="txt">Alle Fächer gemischt<div class="klein">${esc(v.grund)}</div></span><span class="pfeil" aria-hidden="true">→</span></li>`;
+    ? `<button class="haupt" type="button" onclick="quizStarten('alle', quizLaenge)"><span><span class="vfach" style="--f:var(--ink)">MIX</span>Alle Fächer gemischt<small>${esc(v.grund)}</small></span><span class="pfeil">${ICO.vor}</span></button>`
+    : `<li class="vorschlag" style="cursor:pointer" role="button" tabindex="0" onclick="quizStarten('alle', quizLaenge)"><span class="tag">MIX</span><span class="txt">Alle Fächer gemischt<div class="klein">${esc(v.grund)}</div></span><span class="pfeil" aria-hidden="true">${ICO.vor}</span></li>`;
   const n = v.nr ? `Math.min(quizLaenge, ${v.anzahl})` : 'quizLaenge';
   const aktion = v.zettel ? `zeigeZettel(${v.fi}, '${v.nr}', ${v.kurz})` : `quizStarten(${v.fi}, ${n}${v.nr ? `, '${v.nr}'` : ''})`;
   const titel = v.nr ? `${v.f.kurz} ${v.nr} · ${v.t.titel}` : `${v.f.name} gemischt`;
   return haupt
-    ? `<button class="haupt" type="button" style="--f:${fachFarbe(v.f.name)}" onclick="${aktion}"><span><span class="vfach">${esc(v.f.kurz)}${v.nr ? ' ' + esc(v.nr) : ''}</span>${esc(v.nr ? v.t.titel : 'gemischt')}<small>${esc(v.grund)}</small></span><span class="pfeil">→</span></button>`
-    : `<li class="vorschlag" style="--f:${fachFarbe(v.f.name)};cursor:pointer" role="button" tabindex="0" onclick="${aktion}" onkeydown="if(event.key==='Enter'){${aktion}}"><span class="tag">${esc(v.f.kurz)}${v.nr ? ' ' + esc(v.nr) : ''}</span><span class="txt">${esc(v.nr ? v.t.titel : 'gemischt')}<div class="klein">${esc(v.grund)}</div></span><span class="pfeil" aria-hidden="true">→</span></li>`;
+    ? `<button class="haupt" type="button" style="--f:${fachFarbe(v.f.name)}" onclick="${aktion}"><span><span class="vfach">${esc(v.f.kurz)}${v.nr ? ' ' + esc(v.nr) : ''}</span>${esc(v.nr ? v.t.titel : 'gemischt')}<small>${esc(v.grund)}</small></span><span class="pfeil">${ICO.vor}</span></button>`
+    : `<li class="vorschlag" style="--f:${fachFarbe(v.f.name)};cursor:pointer" role="button" tabindex="0" onclick="${aktion}" onkeydown="if(event.key==='Enter'){${aktion}}"><span class="tag">${esc(v.f.kurz)}${v.nr ? ' ' + esc(v.nr) : ''}</span><span class="txt">${esc(v.nr ? v.t.titel : 'gemischt')}<div class="klein">${esc(v.grund)}</div></span><span class="pfeil" aria-hidden="true">${ICO.vor}</span></li>`;
 }
 /* Startseite: Tagesbilanz (Runden, Fragen, Quote, Fälliges geschafft, Tage in Folge) */
 function tagesbilanzHtml(){
@@ -767,7 +793,7 @@ function heuteFaecherHtml(){
     const text = h.n ? `heute ${h.n} ${h.n === 1 ? 'Frage' : 'Fragen'} · ${h.prozent} % richtig` : 'heute noch nicht wiederholt';
     const offen = x.offen ? `<span class="countdown warn">${x.offen} fällig</span>` : x.faellig ? `<span class="pill wackelig">festigen</span>` : h.n ? `<span class="pill sicher">erledigt</span>` : '';
     return `<li style="--f:${fachFarbe(x.f.name)};cursor:pointer" role="button" tabindex="0" onclick="quizOffen=new Set([${x.fi}]);runde=null;geheZu('quiz')" onkeydown="if(event.key==='Enter'){quizOffen=new Set([${x.fi}]);runde=null;geheZu('quiz')}">
-      ${status}<span class="tag">${esc(x.f.kurz)}</span><span class="txt">${esc(x.f.name)} ${offen}<div class="klein">${text}</div></span><span class="pfeil" aria-hidden="true">→</span></li>`;
+      ${status}<span class="tag">${esc(x.f.kurz)}</span><span class="txt">${esc(x.f.name)} ${offen}<div class="klein">${text}</div></span><span class="pfeil" aria-hidden="true">${ICO.vor}</span></li>`;
   }).join('');
   return `<section><h2>Heute wiederholt</h2><ul class="liste">${zeilen}</ul></section>`;
 }
@@ -876,7 +902,7 @@ function quizFachHtml(x){
         + (g.n && !g.erledigt && istFaellig(f, t) ? ` · bis erledigt: ${g.fehlt.join(', ')}` : '');
     const aktion = s.anzahl ? `quizStarten(${fi}, Math.min(quizLaenge, ${s.anzahl}), '${t.nr}')` : '';
     return `<li style="--f:${fachFarbe(f.name)}${aktion ? ';cursor:pointer' : ''}"${aktion ? ` role="button" tabindex="0" onclick="${aktion}" onkeydown="if(event.key==='Enter'){${aktion}}"` : ''}>
-      <span class="tag">${esc(t.nr)}</span><span class="txt">${esc(t.titel)} ${marke}<div class="klein">${info}</div></span>${aktion ? '<span class="pfeil" aria-hidden="true">→</span>' : ''}</li>`;
+      <span class="tag">${esc(t.nr)}</span><span class="txt">${esc(t.titel)} ${marke}<div class="klein">${info}</div></span>${aktion ? '<span class="pfeil" aria-hidden="true">' + ICO.vor + '</span>' : ''}</li>`;
   }).join('');
   return `<details class="schw themenauf quizfach" style="--f:${fachFarbe(f.name)}"${quizOffen.has(fi) ? ' open' : ''} ontoggle="this.open ? quizOffen.add(${fi}) : quizOffen.delete(${fi})">
     <summary><span class="tag">${esc(f.kurz)}</span> ${esc(f.name)}<div class="klein">${esc(x.grund)} · ${f.fragen.length} Fragen</div></summary>
@@ -940,7 +966,7 @@ const MELDEGRUENDE = ['Antwort kann ich nicht eintippen', 'Frage oder Lösung st
 const frageFingerabdruck = q => JSON.stringify([q.frage, q.antworten, q.optionen, q.richtig, q.paare, q.antwort, q.schritte, q.falsch]);
 const istGemeldet = q => speicher.get('gemeldet', {})[q.id] === frageFingerabdruck(q);
 function meldenHtml(){
-  return `<button class="melden" id="meldenKnopf" type="button" onclick="this.hidden=true;const b=$('#meldebox');b.hidden=false;b.scrollIntoView({block:'nearest',behavior:'smooth'})">⚑ Frage melden</button>
+  return `<button class="melden" id="meldenKnopf" type="button" onclick="this.hidden=true;const b=$('#meldebox');b.hidden=false;b.scrollIntoView({block:'nearest',behavior:'smooth'})">${ICO.melden}Frage melden</button>
   <div class="meldebox" id="meldebox" hidden><p class="sub">Was passt nicht? Die Frage zählt dann nicht und wird am Mac überarbeitet.</p>
     ${MELDEGRUENDE.map((g, k) => `<button class="zweit" type="button" onclick="frageMelden(${k})">${g}</button>`).join('')}
     <button class="melden" type="button" onclick="$('#meldebox').hidden=true;$('#meldenKnopf').hidden=false">Abbrechen</button></div>`;
@@ -1017,7 +1043,7 @@ function quizFrage(){
     koerper = r.aufgedeckt || fertig
       ? `<div class="karte-antwort">${quizText(q.antwort)}</div>
          ${fertig ? '' : `<p class="sub">Hast du es gewusst? Sei ehrlich zu dir.</p><div class="wf"><button class="opt" type="button" onclick="selbst(true)">Gewusst</button><button class="opt" type="button" onclick="selbst(false)">Nicht gewusst</button></div>`}`
-      : `<p class="sub">Erst im Kopf antworten (am besten halblaut), dann aufdecken.</p><button class="haupt" type="button" onclick="runde.aufgedeckt=true;render()"><span>Aufdecken</span><span class="pfeil">→</span></button>`;
+      : `<p class="sub">Erst im Kopf antworten (am besten halblaut), dann aufdecken.</p><button class="haupt" type="button" onclick="runde.aufgedeckt=true;render()"><span>Aufdecken</span><span class="pfeil">${ICO.vor}</span></button>`;
   } else if (q.typ === 'reihenfolge') {
     const gelegt = fertig ? a.wahl : r.reihe;
     bereit = !fertig && gelegt.length === q.schritte.length;
@@ -1048,7 +1074,7 @@ function quizFrage(){
           <button class="opt sendKnopf" type="button" onclick="abschicken(false)" ${bereit ? '' : 'disabled'}>Geraten</button></div></div>`;
   }
   const rueck = fertig ? `<div class="rueck ${a.richtig ? 'ok' : 'bad'}"><b>${a.richtig ? (a.tippfehler ? 'Richtig, nur ein kleiner Tippfehler. ' : '') + (a.sicher === false ? 'Richtig, aber geraten. Kommt bald wieder.' : a.tippfehler ? '' : 'Richtig') : (a.sicher ? 'Nicht ganz, obwohl du sicher warst. Gut merken!' : 'Nicht ganz')}</b>${quizText(q.erklaerung || '')}${!a.richtig && !q._wdh ? '<div class="klein" style="margin-top:6px">Kommt am Ende der Runde noch einmal.</div>' : ''}</div>
-    <button class="haupt" type="button" onclick="weiter()"><span>${r.pos + 1 < r.fragen.length ? 'Weiter' : 'Ergebnis ansehen'}</span><span class="pfeil">→</span></button>` : '';
+    <button class="haupt" type="button" onclick="weiter()"><span>${r.pos + 1 < r.fragen.length ? 'Weiter' : 'Ergebnis ansehen'}</span><span class="pfeil">${ICO.vor}</span></button>` : '';
   const t = themaVon(q.fach, q.nr);
   const ersteZahl = r.fragen.filter(x => !x._wdh).length;
   return `<div class="fortschritt" aria-hidden="true"><span style="width:${(i + (fertig ? 1 : 0)) / r.fragen.length * 100}%"></span></div>

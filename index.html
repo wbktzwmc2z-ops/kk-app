@@ -584,6 +584,88 @@ nav.tabs a{font-size:10.5px;letter-spacing:-.01em}
 .meldebox[hidden]{display:none}
 .meldebox{margin:10px 0;padding:12px;border-radius:16px;background:var(--panel);box-shadow:var(--schatten);display:grid;gap:8px}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;background:rgba(28,28,30,.92);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;max-width:86vw;text-align:center}
+
+/* ===== Feinschliff wie das Dashboard (04.12.2026, Skill „hochwertiges-design“): leicht getönter Grund statt Weiß,
+   Flächen statt Rahmen, feste Rundungsstufen, durchsichtige Linien, gleitende Umschalter, weiches Aufklappen,
+   Liniensymbole statt Zeichen, Knöpfe geben nach, Dunkelmodus mit Ebenen. Steht am Ende und gewinnt. ===== */
+:root{--r-l:20px;--r-m:14px;--r-s:10px;--r-xs:8px;--r-2xs:6px;interpolate-size:allow-keywords;
+  --bg:color-mix(in srgb,#2148c0 5%,#fff); --line:rgb(24 34 74/.11); --feld:color-mix(in srgb,#2148c0 4%,#fff); --hoch:#fff;
+  --sanft:cubic-bezier(.22,1,.36,1);
+  --pfeil:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.5l8 8 8-8'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ton:#3b63d8;
+  --bg:color-mix(in oklab,#1e3a8a 16%,#0c0c0f); --panel:color-mix(in oklab,var(--ton) 9%,#1a1b1f);
+  --hoch:color-mix(in oklab,var(--ton) 10%,#26272c); --ganzhoch:color-mix(in oklab,var(--ton) 10%,#303138);
+  --feld:var(--hoch); --line:rgb(255 255 255/.11); --accent-soft:var(--hoch); --offen:rgb(255 255 255/.14)}}
+html,body{background:var(--bg)!important}
+/* Flächen: Karten ohne Rahmen, weicher Schatten; Rundungen in festen Stufen */
+.liste,.fach,.bilanz,details.quizfach,.karte,.haupt,.frage{border:0;border-radius:var(--r-l)}
+.leer{border:0;border-radius:var(--r-m);background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.liste li + li::before{border-top:1px solid var(--line)}
+.opt,.schritt,.rueck,.karte-antwort,.eingabe-erg,.schritte .leer-hinweis,.meldebox{border-radius:var(--r-m)}
+.zweit,.lueckenfeld,.zuo select,textarea.kopie,.rfragen li{border-radius:var(--r-s)}
+.token,code.block{border-radius:var(--r-xs)} .tag{border-radius:var(--r-2xs)}
+.podspieler{border:0;border-radius:var(--r-l);box-shadow:0 4px 12px rgb(15 23 42/.08),0 24px 70px rgb(15 23 42/.22)}
+/* Felder: getönte Fläche statt Rand; Rand nur, wenn er etwas bedeutet (gewählt, richtig, falsch) */
+.opt,.schritt,.token,.lueckenfeld,.zuo select{background:var(--feld);border-color:transparent}
+.opt.gewaehlt,.token.gewaehlt,.schritte .schritt{border-color:var(--accent)}
+.lueckenfeld:focus{background:var(--panel);border-color:var(--accent)}
+.zweit{border:0;background:var(--panel);box-shadow:0 1px 2px rgb(16 24 40/.05),0 2px 8px rgb(16 24 40/.05)}
+:is(.fach,.frage,.liste,details.quizfach,.meldebox,.bilanz,.podspieler) .zweit{background:var(--feld);box-shadow:none}
+.zknoepfe .kurz{background:var(--panel);box-shadow:inset 0 0 0 1px var(--line);border:0}
+.zknoepfe .lang{border:0}
+/* Schrift: Abschnittstitel in normaler Schreibweise, Fach-Etiketten ohne Schreibmaschinenschrift */
+main h2{text-transform:none;letter-spacing:-.01em;font-size:17px;font-weight:700;color:var(--ink);margin:0 0 4px 2px}
+.tag{font:700 11px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;letter-spacing:.01em;text-transform:none}
+.vfach{text-transform:none;letter-spacing:.01em}
+.themen .nr{font-family:inherit;font-variant-numeric:tabular-nums}
+/* Liniensymbole (Klasse .ico, damit sie nicht mit der Sonderzeichen-Leiste .sym kollidieren) */
+.ico{width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pfeil .ico{width:18px;height:18px;vertical-align:middle;stroke-width:2.4}
+.liste .pfeil{display:grid;place-items:center;color:var(--muted);align-self:center}
+.melden .ico{width:14px;height:14px;margin-right:4px;vertical-align:-.15em}
+#leserZu{display:inline-flex;align-items:center;gap:2px;padding-left:8px}
+/* Aufklappen: Höhe und Deckkraft laufen weich mit, der Pfeil dreht sich mit */
+details::details-content{opacity:0;transition:opacity .25s,height .28s var(--sanft),content-visibility .28s allow-discrete}
+details[open]::details-content{opacity:1}
+@supports (interpolate-size:allow-keywords){details::details-content{height:0;overflow-y:clip} details[open]::details-content{height:auto}}
+details.fachteil summary::before{content:'';width:11px;height:11px;background:currentColor;-webkit-mask:var(--pfeil) center/contain no-repeat;mask:var(--pfeil) center/contain no-repeat;
+  transform:rotate(-90deg);transition:transform .28s var(--sanft)}
+details.fachteil[open] summary::before{transform:none}
+/* Gleitende Umschalter: die helle Fläche gleitet unter den gewählten Knopf (JS: gleitMarke) */
+.gleit{isolation:isolate} .gleit:not(nav){position:relative}
+.gleit > .gmark{position:absolute;top:0;left:0;z-index:-1;pointer-events:none;transition:transform .3s var(--sanft),width .3s var(--sanft),height .3s var(--sanft)}
+.fachsprung.gleit > .chip[aria-pressed="true"],.chips.segment.gleit > .chip[aria-pressed="true"]{background:transparent!important;box-shadow:none!important}
+.fachsprung > .gmark,.chips.segment > .gmark{background:#fff;border-radius:var(--r-xs);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+nav.tabs.gleit > a[aria-current="page"]{background:transparent}
+nav.tabs > .gmark{background:rgba(120,120,128,.16);border-radius:999px}
+@media (prefers-color-scheme:dark){.fachsprung > .gmark,.chips.segment > .gmark{background:color-mix(in oklab,var(--ganzhoch) 80%,#fff)} nav.tabs > .gmark{background:rgba(255,255,255,.12)}}
+/* Knöpfe geben beim Drücken leicht nach */
+.opt,.schritt,.token,.chip,.zweit,.haupt,.mini-knopf,nav.tabs a,.liste li[role="button"],.melden{transition:transform .12s,background-color .15s,border-color .15s,color .15s}
+:is(.opt:not(:disabled),.schritt,.token,.chip,.zweit,.mini-knopf,nav.tabs a,.melden):active{transform:scale(.96)}
+:is(.haupt,.liste li[role="button"]):active{transform:scale(.985)}
+.liste li[role="button"]:active{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+/* Hereingleiten: Lernzettel-Leser, Player, Melden, Hinweis */
+@keyframes kkRein{from{opacity:0;transform:translateY(16px) scale(.985)}}
+@keyframes kkSeite{from{opacity:0;transform:translateX(28px)}}
+@keyframes kkToast{from{opacity:0;transform:translate(-50%,12px)}}
+#leser:not([hidden]){animation:kkSeite .32s var(--sanft)}
+.podspieler,.meldebox:not([hidden]){animation:kkRein .32s var(--sanft)}
+.toast{animation:kkToast .28s var(--sanft);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#leser .leiste{-webkit-backdrop-filter:blur(16px) saturate(160%);backdrop-filter:blur(16px) saturate(160%);background:color-mix(in srgb,var(--bg) 82%,transparent)}
+#leser .inhalt details{border:0;background:var(--panel);border-radius:var(--r-m)}
+/* Dunkelmodus: je weiter vorn, desto heller; feste helle Farben ersetzen */
+@media (prefers-color-scheme:dark){
+  .opt.gewaehlt,.token.gewaehlt{background:var(--ganzhoch)}
+  .countdown,.countdown.warn{background:var(--ganzhoch);color:#d8dbe4}
+  .haupt .pfeil{background:var(--ganzhoch);color:#fff}
+  .lueckenfeld:focus{background:var(--ganzhoch)}
+  .rfragen li{background:var(--hoch)}
+  .chip.gesamt{background:var(--hoch)}
+  .tag{color:color-mix(in srgb,var(--f,var(--accent)) 50%,#fff);background:color-mix(in srgb,var(--f,var(--accent)) 28%,transparent)}
+  .vorschlag .tag,.vfach{color:#fff}
+  nav.tabs{background:color-mix(in srgb,var(--panel) 78%,transparent)}
+}
+@media (prefers-reduced-motion:reduce){details::details-content,.gleit > .gmark,details.fachteil summary::before,#leser,.podspieler,.meldebox,.toast{transition:none!important;animation:none!important}}
 </style>
 <style id="zettelStil"></style>
 <style>
@@ -609,7 +691,7 @@ body{padding-top:env(safe-area-inset-top,0px)}
 </main>
 
 <div id="leser" hidden>
-  <div class="leiste"><button class="zweit" id="leserZu" type="button">← Zurück</button><span class="sub" id="leserTitel"></span></div>
+  <div class="leiste"><button class="zweit" id="leserZu" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button><span class="sub" id="leserTitel"></span></div>
   <article class="inhalt md" id="leserInhalt"></article>
 </div>
 
@@ -628,7 +710,7 @@ body{padding-top:env(safe-area-inset-top,0px)}
   <button class="haupt" id="schlossKnopf" type="submit"><span>Öffnen</span><span class="pfeil">→</span></button>
   <p id="schlossMeldung" hidden></p>
   <p class="sub">Die Daten sind verschlüsselt und werden nur auf diesem Handy entschlüsselt.</p>
-  <p class="sub" style="font-size:11px;opacity:.7">App-Version e930d2</p>
+  <p class="sub" style="font-size:11px;opacity:.7">App-Version 01812c</p>
 </form></div>
 <script src="start.js"></script>
 </body></html>
