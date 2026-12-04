@@ -236,7 +236,7 @@
     async neuLaden() {
       // nur den App-Code vergessen (Service Worker und Zwischenspeicher), Daten in IndexedDB/localStorage bleiben
       try { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); } catch (e) {}
-      try { const n = await caches.keys(); await Promise.all(n.map(x => caches.delete(x))); } catch (e) {}
+      try { const n = await caches.keys(); await Promise.all(n.filter(x => x !== 'kk-podcasts').map(x => caches.delete(x))); } catch (e) {}   // heruntergeladene Podcasts bleiben
       try { await weg('version'); } catch (e) {}
       location.replace('./?neu=' + Date.now());
     },

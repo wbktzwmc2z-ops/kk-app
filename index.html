@@ -678,6 +678,39 @@ nav.tabs > .gmark{background:rgba(120,120,128,.16);border-radius:999px}
   .fach .zknoepfe .lang{background:color-mix(in oklab,var(--f) 22%,var(--panel));color:var(--ink)}
   .fach .zknoepfe .kurz{background:var(--hoch)}
 }
+/* Fach-Überschriften in Listen: Farbpunkt + Kürzel, voller Name ruhig in Grau (statt Etikett und Name doppelt) */
+.fname{display:inline} .fpunkt{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--f,var(--accent));margin-right:7px;vertical-align:1px}
+.fname b{font-weight:700;color:color-mix(in srgb,var(--f,var(--accent)) 78%,var(--ink))} .fname .fl{font-weight:400;color:var(--muted)}
+.haken .ico{width:14px;height:14px;stroke-width:3}
+/* Rückmeldung: bei „Richtig“ zeichnet sich ein Haken */
+.rueck b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ico.zeichnen{width:20px;height:20px;stroke-width:2.8;color:var(--ok)}
+.ico.zeichnen path{stroke-dasharray:1;stroke-dashoffset:1;animation:kkZeichnen .45s var(--sanft) .05s forwards}
+@keyframes kkZeichnen{to{stroke-dashoffset:0}}
+/* Klickflächen am Handy mindestens 44 px; wo der Knopf kleiner aussehen soll, nur unsichtbar vergrößert */
+.zweit,.chip.gesamt,.melden{min-height:44px}
+details.fachteil summary,details.quizfach > summary,details.runde summary{min-height:44px}
+details.schw:not(.quizfach) > summary{display:flex;align-items:center;min-height:44px;list-style:none}
+details.schw:not(.quizfach) > summary::-webkit-details-marker{display:none}
+details.schw:not(.quizfach) > summary::before{content:'';flex:none;width:11px;height:11px;margin-right:8px;background:currentColor;-webkit-mask:var(--pfeil) center/contain no-repeat;mask:var(--pfeil) center/contain no-repeat;transform:rotate(-90deg);transition:transform .28s var(--sanft)}
+details.schw[open]:not(.quizfach) > summary::before{transform:none}
+details.quizfach > summary{list-style:none;cursor:pointer;padding-block:6px}
+details.quizfach > summary::-webkit-details-marker{display:none}
+details.quizfach > summary::before{content:'';display:inline-block;width:11px;height:11px;margin-right:8px;vertical-align:0;color:var(--muted);background:var(--muted);-webkit-mask:var(--pfeil) center/contain no-repeat;mask:var(--pfeil) center/contain no-repeat;transform:rotate(-90deg);transition:transform .28s var(--sanft)}
+details.quizfach[open] > summary::before{transform:none}
+.fachsprung .chip,.chips.segment .chip,.mini-knopf{position:relative}
+.fachsprung .chip::after,.chips.segment .chip::after{content:'';position:absolute;inset:-5px 0}
+.mini-knopf::after{content:'';position:absolute;inset:-12px -4px}
+/* Leser: Textgröße (A− / % / A+) als kleiner Segment-Block rechts in der Leiste */
+#leserTitel{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zoomknoepfe{display:flex;flex:none;padding:2px;border-radius:var(--r-s);background:rgba(118,118,128,.12)}
+.zoomknoepfe button{min-width:40px;min-height:40px;padding:0 6px;border:0;border-radius:var(--r-xs);background:transparent;color:var(--ink);font-weight:650;font-size:15px;cursor:pointer;transition:transform .12s,background-color .15s}
+.zoomknoepfe button small{font-size:.8em;margin-left:1px}
+.zoomknoepfe #zoomKleiner{font-size:12px} .zoomknoepfe #zoomWert{font-size:12px;font-weight:600;color:var(--muted);min-width:46px;font-variant-numeric:tabular-nums}
+.zoomknoepfe button:active{transform:scale(.94);background:var(--panel)} .zoomknoepfe button:disabled{opacity:.35}
+#leserInhalt{touch-action:pan-x pan-y}
+@media (prefers-reduced-motion:reduce){.ico.zeichnen path{animation:none;stroke-dashoffset:0}}
+@media (prefers-color-scheme:dark){.fname b{color:color-mix(in srgb,var(--f,var(--accent)) 50%,#fff)}}
 @media (prefers-reduced-motion:reduce){details::details-content,.gleit > .gmark,details.fachteil summary::before,#leser,.podspieler,.meldebox,.toast{transition:none!important;animation:none!important}}
 </style>
 <style id="zettelStil"></style>
@@ -704,7 +737,7 @@ body{padding-top:env(safe-area-inset-top,0px)}
 </main>
 
 <div id="leser" hidden>
-  <div class="leiste"><button class="zweit" id="leserZu" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button><span class="sub" id="leserTitel"></span></div>
+  <div class="leiste"><button class="zweit" id="leserZu" type="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Zurück</button><span class="sub" id="leserTitel"></span><div class="zoomknoepfe" role="group" aria-label="Textgröße"><button type="button" id="zoomKleiner" aria-label="Kleiner" onclick="leserZoomSchritt(-1)">A<small>−</small></button><button type="button" id="zoomWert" aria-label="Normale Größe" onclick="leserZoomSetzen(1)">100 %</button><button type="button" id="zoomGroesser" aria-label="Größer" onclick="leserZoomSchritt(1)">A<small>+</small></button></div></div>
   <article class="inhalt md" id="leserInhalt"></article>
 </div>
 
@@ -723,7 +756,8 @@ body{padding-top:env(safe-area-inset-top,0px)}
   <button class="haupt" id="schlossKnopf" type="submit"><span>Öffnen</span><span class="pfeil">→</span></button>
   <p id="schlossMeldung" hidden></p>
   <p class="sub">Die Daten sind verschlüsselt und werden nur auf diesem Handy entschlüsselt.</p>
-  <p class="sub" style="font-size:11px;opacity:.7">App-Version d43496</p>
+  <p class="sub" style="font-size:11px;opacity:.7">App-Version 2ba933</p>
 </form></div>
+<script src="podcast-quelle.js"></script>
 <script src="start.js"></script>
 </body></html>

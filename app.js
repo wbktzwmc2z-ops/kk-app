@@ -5,6 +5,7 @@ const ICO = Object.fromEntries(Object.entries({
   ohr:'<path d="M4 15v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6.5" rx="2"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="2"/>',
   melden:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', haken:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'
 }).map(([k, v]) => [k, '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">' + v + '</svg>']));
+ICO.zeichnen = '<svg class="ico zeichnen" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 // Gleitende Umschalter wie im Dashboard: die helle Fläche gleitet unter den gewählten Knopf
 function gleitMarke(seg, gewaehlt){
   if (!seg) return;
@@ -505,7 +506,7 @@ function planTag(datum, ueberschrift){
   const t = (D.plan || []).find(x => x.datum === datum);
   if (!t) return `<section><h2>${ueberschrift}</h2><p class="leer">Für diesen Tag steht nichts im Lernplan.</p></section>`;
   const titel = t.titel.replace(/^[^(]*\(?/, '').replace(/\)$/, '');
-  const punkte = t.punkte.map(p => `<li class="${p.erledigt ? 'erledigt' : ''}">${p.check ? `<span class="haken${p.erledigt ? ' ja' : ''}">${p.erledigt ? '✓' : ''}</span>` : ''}<span class="txt">${inline(p.text)}</span></li>`).join('');
+  const punkte = t.punkte.map(p => `<li class="${p.erledigt ? 'erledigt' : ''}">${p.check ? `<span class="haken${p.erledigt ? ' ja' : ''}">${p.erledigt ? ICO.haken : ''}</span>` : ''}<span class="txt">${inline(p.text)}</span></li>`).join('');
   return `<section><h2>${ueberschrift} · ${esc(t.titel.split(' (')[0])}</h2>${titel && titel !== t.titel ? `<p class="sub">${esc(titel)}</p>` : ''}<ul class="liste">${punkte || '<li><span class="txt">frei</span></li>'}</ul></section>`;
 }
 function seiteHeute(){
@@ -537,7 +538,7 @@ function seiteHeute(){
       ${v.length > 1 ? `<ul class="liste" style="margin-top:10px">${v.slice(1, 3).map(x => vorschlagKnopf(x)).join('')}</ul>` : ''}
       ${v.length > 3 ? `<details class="schw"><summary>${v.length - 3} weitere Vorschläge</summary><ul class="liste" style="margin-top:6px">${v.slice(3).map(x => vorschlagKnopf(x)).join('')}</ul></details>` : ''}</section>`; })()}
   ${nFragen ? heuteFaecherHtml() : ''}
-  ${(l => l.length ? `<section><h2>Heute geschafft ✓</h2><ul class="liste">${l.map(({f, t}) => { const g = heuteGeuebt(f, t); return `<li style="--f:${fachFarbe(f.name)}" class="erledigt-heute"><span class="haken ja">✓</span><span class="tag">${esc(f.kurz)} ${t.nr}</span><span class="txt">${esc(t.titel)}<div class="klein">${Math.round(g.r)} von ${g.n} richtig · wird beim nächsten Abgleich in den Lernstand eingetragen</div></span></li>`; }).join('')}</ul></section>` : '')(heuteErledigtListe())}
+  ${(l => l.length ? `<section><h2>Heute geschafft ✓</h2><ul class="liste">${l.map(({f, t}) => { const g = heuteGeuebt(f, t); return `<li style="--f:${fachFarbe(f.name)}" class="erledigt-heute"><span class="haken ja">${ICO.haken}</span><span class="tag">${esc(f.kurz)} ${t.nr}</span><span class="txt">${esc(t.titel)}<div class="klein">${Math.round(g.r)} von ${g.n} richtig · wird beim nächsten Abgleich in den Lernstand eingetragen</div></span></li>`; }).join('')}</ul></section>` : '')(heuteErledigtListe())}
 `;
 }
 
@@ -599,7 +600,7 @@ function fachInhaltHtml(){
     const zettel = nrs.map(nr => {
       const z = f.zettel.find(x => x.nr === nr), c = f.cheats.find(x => x.nr === nr);
       return `<li class="zrow"><div class="zkopf"><span class="nr">${nr}</span><span class="t">${esc((z || c).titel.replace(/^\d+\s*[_.:-]?\s*/, ''))}</span></div>
-        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK && (f.podcasts || []).some(p => p.nr === nr) ? `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}')">${ICO.ohr} Podcast anhören</button>` : ''}</div></li>`;
+        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK && (f.podcasts || []).some(p => p.nr === nr) ? `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}')">${ICO.ohr} Podcast anhören</button>` : ''}${window.__KK && (f.vorlesungen || []).some(v => v.nr === nr) ? `<button class="zweit pod" type="button" onclick="location.href='podcast.html?id=${(f.vorlesungen.find(v => v.nr === nr) || {}).id}'">${ICO.ohr} Podcast mit Tafel</button>` : ''}</div></li>`;
     }).join('');
     // 2. Themen mit Status (weniger wichtig), Schwächen darunter
     const themen = f.themen.map(t => `<li><span class="nr">${t.nr}</span><span class="t">${esc(t.titel)}${istFaellig(f, t) ? ' <span class="countdown warn">fällig</span>' : ''}</span><span class="pill ${t.status}">${t.status}</span></li>`).join('');
@@ -666,6 +667,7 @@ function zettelTrefferHtml(){
 /* ---------- Einstellungen ---------- */
 function seiteEinstellungen(){
   return `<section><h1>Einstellungen</h1>${standHinweis()}</section>
+  ${window.KK_POD ? window.KK_POD.listeHtml(FAECHER) : ''}
   ${window.__KK ? window.__KK.einstellungenHtml()
     : `<section><h2>App</h2><p class="sub">${dbStatus === 'ok' ? 'Verbunden: Ergebnisse werden gespeichert und beim nächsten Chat am Mac übernommen.' : 'Ohne Verbindung: Ergebnisse bleiben auf dem Handy, am Ende einer Runde kannst du sie kopieren.'}</p></section>`}`;
 }
@@ -683,7 +685,43 @@ function zeigeZettel(fi, nr, kurz){
   inhalt.innerHTML = md(z.text);
   $('#leser').hidden = false; $('#leser').scrollTop = 0; leseStart = Date.now();
   document.body.style.overflow = 'hidden';
+  leserZoomSetzen(speicher.get(leserZoomSchluessel(), 1), true);
 }
+/* Lernzettel und Cheat Sheets kleiner/größer: mit zwei Fingern ziehen oder A−/A+.
+   CSS-zoom bricht den Text neu um: kleiner = mehr passt in eine Zeile (Formeln bleiben einzeilig).
+   Die Größe wird getrennt für Cheat Sheets und Lernzettel gemerkt. */
+const ZOOM_MIN = .5, ZOOM_MAX = 1.8;
+let leserZoom = 1;
+const leserZoomSchluessel = () => $('#leserInhalt').classList.contains('cheat') ? 'zoomCheat' : 'zoomZettel';
+function leserZoomSetzen(z, still, mx, my){
+  z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 100) / 100));
+  const leser = $('#leser'), inhalt = $('#leserInhalt');
+  /* Stelle unter den Fingern (oder Bildschirmmitte) bleibt beim Zoomen an ihrem Platz */
+  const y = my ?? leser.clientHeight / 2;
+  const oben = inhalt.offsetTop, alt = leserZoom;
+  const stelle = (leser.scrollTop + y - oben) / alt;
+  leserZoom = z;
+  inhalt.style.zoom = z;
+  if (!still) leser.scrollTop = Math.max(0, stelle * z + oben - y);
+  $('#zoomWert').textContent = Math.round(z * 100) + ' %';
+  $('#zoomKleiner').disabled = z <= ZOOM_MIN; $('#zoomGroesser').disabled = z >= ZOOM_MAX;
+  speicher.set(leserZoomSchluessel(), z);
+}
+function leserZoomSchritt(r){ leserZoomSetzen(Math.round((leserZoom + r * .1) * 10) / 10); }
+(() => {
+  const leser = $('#leser');
+  let start = null;
+  const abstand = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  leser.addEventListener('touchstart', ev => { if (ev.touches.length === 2) start = {d: abstand(ev.touches), z: leserZoom}; }, {passive: true});
+  leser.addEventListener('touchmove', ev => {
+    if (!start || ev.touches.length !== 2) return;
+    ev.preventDefault();   /* sonst vergrößert Safari die ganze Seite, ohne neu umzubrechen */
+    const my = (ev.touches[0].clientY + ev.touches[1].clientY) / 2;
+    leserZoomSetzen(start.z * abstand(ev.touches) / start.d, false, null, my);
+  }, {passive: false});
+  leser.addEventListener('touchend', ev => { if (ev.touches.length < 2) start = null; });
+  ['gesturestart', 'gesturechange'].forEach(n => leser.addEventListener(n, ev => ev.preventDefault()));
+})();
 function leserZu(){ leseZeitBuchen(); $('#leser').hidden = true; document.body.style.overflow = ''; window.scrollTo(0, leserScroll); }
 /* Lesezeit in Lernzettel/Cheat Sheet: nur solange einer offen und die App im Vordergrund ist, höchstens 20 Min am Stück.
    Pro Tag gesammelt und (in der Offline-App) als eigener Eintrag „lesen-<Tag>“ über den Briefkasten zum Mac geschickt. */
@@ -789,11 +827,11 @@ function tagesbilanzHtml(){
 function heuteFaecherHtml(){
   const zeilen = fachReihenfolge().map(x => {
     const h = x.heute;
-    const status = h.n ? `<span class="haken ja">✓</span>` : `<span class="haken"></span>`;
+    const status = h.n ? `<span class="haken ja">${ICO.haken}</span>` : `<span class="haken"></span>`;
     const text = h.n ? `heute ${h.n} ${h.n === 1 ? 'Frage' : 'Fragen'} · ${h.prozent} % richtig` : 'heute noch nicht wiederholt';
     const offen = x.offen ? `<span class="countdown warn">${x.offen} fällig</span>` : x.faellig ? `<span class="pill wackelig">festigen</span>` : h.n ? `<span class="pill sicher">erledigt</span>` : '';
     return `<li style="--f:${fachFarbe(x.f.name)};cursor:pointer" role="button" tabindex="0" onclick="quizOffen=new Set([${x.fi}]);runde=null;geheZu('quiz')" onkeydown="if(event.key==='Enter'){quizOffen=new Set([${x.fi}]);runde=null;geheZu('quiz')}">
-      ${status}<span class="tag">${esc(x.f.kurz)}</span><span class="txt">${esc(x.f.name)} ${offen}<div class="klein">${text}</div></span><span class="pfeil" aria-hidden="true">${ICO.vor}</span></li>`;
+      ${status}<span class="txt"><span class="fname"><i class="fpunkt"></i><b>${esc(x.f.kurz)}</b> <span class="fl">${esc(x.f.name)}</span></span> ${offen}<div class="klein">${text}</div></span><span class="pfeil" aria-hidden="true">${ICO.vor}</span></li>`;
   }).join('');
   return `<section><h2>Heute wiederholt</h2><ul class="liste">${zeilen}</ul></section>`;
 }
@@ -905,7 +943,7 @@ function quizFachHtml(x){
       <span class="tag">${esc(t.nr)}</span><span class="txt">${esc(t.titel)} ${marke}<div class="klein">${info}</div></span>${aktion ? '<span class="pfeil" aria-hidden="true">' + ICO.vor + '</span>' : ''}</li>`;
   }).join('');
   return `<details class="schw themenauf quizfach" style="--f:${fachFarbe(f.name)}"${quizOffen.has(fi) ? ' open' : ''} ontoggle="this.open ? quizOffen.add(${fi}) : quizOffen.delete(${fi})">
-    <summary><span class="tag">${esc(f.kurz)}</span> ${esc(f.name)}<div class="klein">${esc(x.grund)} · ${f.fragen.length} Fragen</div></summary>
+    <summary><span class="fname"><i class="fpunkt"></i><b>${esc(f.kurz)}</b> <span class="fl">${esc(f.name)}</span></span><div class="klein">${esc(x.grund)} · ${f.fragen.length} Fragen</div></summary>
     <button class="zweit" type="button" onclick="quizStarten(${fi}, quizLaenge)">Ganzes Fach gemischt (${quizLaenge} Fragen)</button>
     <ul class="liste">${zeilen}</ul></details>`;
 }
@@ -1073,7 +1111,7 @@ function quizFrage(){
           <button class="opt sendKnopf" type="button" onclick="abschicken(true)" ${bereit ? '' : 'disabled'}>Sicher</button>
           <button class="opt sendKnopf" type="button" onclick="abschicken(false)" ${bereit ? '' : 'disabled'}>Geraten</button></div></div>`;
   }
-  const rueck = fertig ? `<div class="rueck ${a.richtig ? 'ok' : 'bad'}"><b>${a.richtig ? (a.tippfehler ? 'Richtig, nur ein kleiner Tippfehler. ' : '') + (a.sicher === false ? 'Richtig, aber geraten. Kommt bald wieder.' : a.tippfehler ? '' : 'Richtig') : (a.sicher ? 'Nicht ganz, obwohl du sicher warst. Gut merken!' : 'Nicht ganz')}</b>${quizText(q.erklaerung || '')}${!a.richtig && !q._wdh ? '<div class="klein" style="margin-top:6px">Kommt am Ende der Runde noch einmal.</div>' : ''}</div>
+  const rueck = fertig ? `<div class="rueck ${a.richtig ? 'ok' : 'bad'}"><b>${a.richtig ? ICO.zeichnen : ''}${a.richtig ? (a.tippfehler ? 'Richtig, nur ein kleiner Tippfehler. ' : '') + (a.sicher === false ? 'Richtig, aber geraten. Kommt bald wieder.' : a.tippfehler ? '' : 'Richtig') : (a.sicher ? 'Nicht ganz, obwohl du sicher warst. Gut merken!' : 'Nicht ganz')}</b>${quizText(q.erklaerung || '')}${!a.richtig && !q._wdh ? '<div class="klein" style="margin-top:6px">Kommt am Ende der Runde noch einmal.</div>' : ''}</div>
     <button class="haupt" type="button" onclick="weiter()"><span>${r.pos + 1 < r.fragen.length ? 'Weiter' : 'Ergebnis ansehen'}</span><span class="pfeil">${ICO.vor}</span></button>` : '';
   const t = themaVon(q.fach, q.nr);
   const ersteZahl = r.fragen.filter(x => !x._wdh).length;
@@ -1216,12 +1254,12 @@ function rundeDetailHtml(x){
   if (!fr) return '<p class="sub">Die einzelnen Fragen dieser Runde sind auf diesem Gerät nicht gespeichert.</p>';
   return `<ul class="rfragen">${fr.map(e => {
     const q = alleFragen.find(y => y.id === e.id);
-    if (!q) return `<li class="${e.r ? 'ok' : 'bad'}"><span class="haken ${e.r ? 'ja' : 'nein'}">${e.r ? '✓' : '✗'}</span><span class="txt klein">Diese Frage gibt es nicht mehr.</span></li>`;
+    if (!q) return `<li class="${e.r ? 'ok' : 'bad'}"><span class="haken ${e.r ? 'ja' : 'nein'}">${e.r ? ICO.haken : ICO.zu}</span><span class="txt klein">Diese Frage gibt es nicht mehr.</span></li>`;
     const deine = (!e.r || e.t) ? deineHtml(q, e.w) : '';
     const b = ki[x.id + '|' + e.id], u = b && KI_URTEIL[b.u];
     const marke = (e.r ? (e.s === false ? ' <span class="pill wackelig">geraten</span>' : '') : (e.s ? ' <span class="pill wackelig">war sicher</span>' : ''))
       + (e.t ? ' <span class="pill gelernt">Tippfehler</span>' : '') + (u ? ` <span class="pill ${u[0]}">${u[1]}</span>` : '');
-    return `<li class="${e.r ? 'ok' : 'bad'}"><span class="haken ${e.r ? 'ja' : 'nein'}">${e.r ? '✓' : '✗'}</span><span class="txt">
+    return `<li class="${e.r ? 'ok' : 'bad'}"><span class="haken ${e.r ? 'ja' : 'nein'}">${e.r ? ICO.haken : ICO.zu}</span><span class="txt">
       <span class="tag">${esc(q.nr)}</span> ${mitLuecke(quizText(q.frage))}${marke}
       ${deine ? `<div class="klein">Deine Antwort: ${deine}</div>` : ''}
       <div class="klein"><b>Richtig:</b> ${loesungHtml(q)}</div>
@@ -1258,7 +1296,7 @@ function meineRundenHtml(){
       const f = FAECHER.find(y => y.name === g.name);
       const n = g.runden.reduce((s, x) => s + x.n, 0), r = g.runden.reduce((s, x) => s + x.richtig, 0);
       return `<details class="schw themenauf quizfach" style="--f:${fachFarbe(g.name)}"${offeneRundenFach.has(g.name) ? ' open' : ''} ontoggle="this.open ? offeneRundenFach.add(this.dataset.n) : offeneRundenFach.delete(this.dataset.n)" data-n="${esc(g.name)}">
-        <summary><span class="tag">${esc(f ? f.kurz : 'Mix')}</span> ${esc(f ? f.name : 'Gemischt')}<div class="klein">${g.runden.length} ${g.runden.length === 1 ? 'Runde' : 'Runden'} · ${r} von ${n} richtig · zuletzt ${tag(g.runden[0].start)}</div></summary>
+        <summary><span class="fname"><i class="fpunkt"></i><b>${esc(f ? f.kurz : 'Mix')}</b> <span class="fl">${esc(f ? f.name : 'Gemischt')}</span></span><div class="klein">${g.runden.length} ${g.runden.length === 1 ? 'Runde' : 'Runden'} · ${r} von ${n} richtig · zuletzt ${tag(g.runden[0].start)}</div></summary>
         ${g.runden.slice(0, 30).map(x => `<details class="runde"${offeneRundenAuf.has(x.id) ? ' open' : ''} ontoggle="this.open ? offeneRundenAuf.add('${x.id}') : offeneRundenAuf.delete('${x.id}')">
           <summary><span class="txt"><b>${x.richtig} von ${x.n}</b> richtig<div class="klein">${tag(x.start)} · Thema ${x.themen.join(', ')}</div></span>
           <span class="pill ${x.ok ? 'sicher' : 'wackelig'}">${x.ok ? 'übertragen' : 'wartet'}</span></summary>

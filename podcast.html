@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; font-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Podcast-Vorlesung</title>
+<!-- Zeigt zu einem Lernpodcast die passende Tafel und Folie, sekundengenau zum Gesagten.
+     Aufruf: Podcast-Vorlesung.html?d=Fächer/<Fach>/Podcasts/NN_Thema   (ohne Dateiendung)
+     Daten:  NN_Thema.tafeln.js (Tafeln, von Claude geschrieben) und NN_Thema.mitschrift.js (werkzeuge/podcast-mitschrift.py)
+     In den Tafeln: data-ab="Sekunde" blendet ein, data-stark="Sekunde" hebt hervor. -->
+<style>
+/* Gestaltung wie das Dashboard (04.12.2026): Fachfarbe --fach, Flächen statt Rahmen, gleitender Umschalter, Liniensymbole */
+:root{color-scheme:light;--fach:#1f5f4a;--bg:color-mix(in srgb,var(--fach) 8%,#f7f7f8);--panel:#fff;--ink:#1c1d20;--muted:#676a70;--line:rgb(60 60 67/.14);--ton:rgb(118 118 128/.12);
+  --accent:color-mix(in srgb,var(--fach) 88%,#000);--accent-soft:color-mix(in srgb,var(--fach) 11%,var(--panel));--schatten:0 1px 2px rgb(15 23 42/.04),0 8px 28px rgb(15 23 42/.07);
+  --s1:#257de0;--s2:#f47230;--s3:#00b894;--blass:#cfd3d6;--gut:#0a7d1b;--schlecht:#c62f30;--schlecht-bg:#fdeaea;--frage:#fdf1dc;--frage-ink:#7a4f06;--merk:#eaf4ee;--merk-ink:#23694a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:color-mix(in srgb,var(--fach) 7%,#08090a);--panel:color-mix(in oklab,var(--fach) 9%,#1a1b1f);--ink:#f0f0f2;--muted:#a4a6ad;--line:rgb(235 235 245/.15);--ton:rgb(118 118 128/.26);
+  --accent:color-mix(in srgb,var(--fach) 60%,#fff);--accent-soft:color-mix(in srgb,var(--fach) 28%,var(--panel));--schatten:none;
+  --s1:#338ced;--s2:#e76624;--s3:#00a888;--blass:#4b4f4c;--gut:#47c05a;--schlecht:#f07c7c;--schlecht-bg:#3a2020;--frage:#3a2e14;--frage-ink:#f0c46b;--merk:#1d3328;--merk-ink:#84d3a9}}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;padding:14px 18px 16px;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sym{width:20px;height:20px;max-height:none;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sym text{fill:currentColor;stroke:none;font-size:8px;font-weight:700}
+header{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;padding:0 4px}
+header div{flex:1;min-width:200px}
+header span{display:block;color:var(--accent);font-size:13px;font-weight:700;line-height:1.3}
+header h1{font-size:21px;line-height:1.2;letter-spacing:-.02em;margin:0}
+header label{display:inline-flex;align-items:center;gap:9px;font-size:14px;cursor:pointer}
+header label input{appearance:none;-webkit-appearance:none;position:relative;width:42px;height:26px;margin:0;border-radius:99px;background:rgb(118 118 128/.3);transition:background-color .2s;cursor:pointer}
+header label input::before{content:"";position:absolute;left:2px;top:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgb(0 0 0/.2);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+header label input:checked{background:var(--fach)} header label input:checked::before{transform:translateX(16px)}
+header a{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--ton);color:var(--ink)} header a:hover{background:rgb(118 118 128/.24)} header a .sym{width:17px;height:17px}
+/* Folie kommt von rechts dazu, ohne dass die Tafel springt */
+.buehne{--gl:264px;--fo:1fr;display:grid;grid-template-columns:var(--gl) minmax(0,1.25fr) minmax(0,var(--fo));min-height:0;transition:grid-template-columns .45s cubic-bezier(.22,1,.36,1)}
+.buehne.ohne{--fo:0fr} .buehne.oglied{--gl:0px}
+.folie{margin-left:14px} .buehne.ohne .folie{margin-left:0}
+/* Gliederung: Abschnitte mit Linie, die Markierung gleitet zur aktuellen Stelle */
+.glied{position:relative;min-height:0;overflow:hidden auto;scrollbar-width:none;margin-right:14px;padding:12px 8px;background:var(--panel);border-radius:20px;box-shadow:var(--schatten);transition:opacity .3s}
+.buehne.oglied .glied{opacity:0;visibility:hidden;margin-right:0;padding-inline:0}
+.glied b{display:block;width:232px;padding:8px 10px 3px;font-size:12.5px;color:var(--muted);font-weight:600} .glied b:first-of-type{padding-top:2px} .glied b.hier{color:var(--accent)}
+.glied button{position:relative;z-index:1;display:block;width:232px;padding:3.5px 10px 3.5px 31px;border:0;border-radius:10px;background:none;text-align:left;font-size:13px;line-height:1.3;color:var(--muted);transition:color .3s}
+.glied button:hover{color:var(--ink)} .glied button.war{color:var(--ink)} .glied button.jetzt{color:var(--accent);font-weight:650}
+.glied button::before{content:"";position:absolute;left:12px;top:7.5px;width:9px;height:9px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 1.5px var(--blass);z-index:1;transition:background-color .3s,box-shadow .3s}
+.glied button:has(+ button)::after{content:"";position:absolute;left:15.75px;top:19px;bottom:-5px;width:1.5px;border-radius:2px;background:var(--blass)} .glied button.war::after{background:var(--fach)!important;opacity:.45}
+.glied button.war::before{background:var(--fach);box-shadow:none} .glied button.jetzt::before{background:var(--panel);box-shadow:inset 0 0 0 3px var(--accent)}
+.glied .gmark{position:absolute;left:8px;top:0;width:232px;border-radius:10px;background:var(--accent-soft);transition:transform .4s cubic-bezier(.22,1,.36,1),height .4s}
+#zoomWeg{border:0;border-radius:99px;min-height:32px;padding:4px 13px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums} #zoomWeg[hidden]{display:none}
+#fach{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folie{transition:opacity .3s} .buehne.ohne .folie{opacity:0;visibility:hidden}
+.tafel,.folie{background:var(--panel);border-radius:20px;box-shadow:var(--schatten);min-height:0;overflow:auto}
+.tafel{padding:24px 30px;container-type:inline-size}
+#inhalt{font-size:17px;max-width:1080px;margin:0 auto}
+#inhalt.neu{animation:auf .4s cubic-bezier(.22,1,.36,1)} @keyframes auf{from{opacity:0;transform:translateY(8px)}}
+#inhalt .nr{font-size:13px;font-weight:600;color:var(--muted);margin:0 0 .25em}
+#inhalt h2{font-size:1.6em;line-height:1.15;font-weight:800;margin:0 0 .6em;letter-spacing:-.025em;text-wrap:balance}
+#inhalt p{margin:.45em 0}
+#inhalt ol,#inhalt ul{margin:.4em 0;padding-left:1.4em}
+#inhalt li{margin:.35em 0} #inhalt li::marker{color:var(--accent);font-weight:700}
+[data-ab]{opacity:0;transform:translateY(6px);transition:opacity .4s,transform .5s cubic-bezier(.22,1,.36,1)}
+[data-ab].da{opacity:1;transform:none}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.drei{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.ebene{background:var(--accent-soft);border-radius:14px;padding:.75em .95em;font-size:.88em}
+.ebene b{display:block;color:var(--accent);margin-bottom:.15em}
+.frage,.merk{position:relative;border-radius:14px;padding:.7em 1em .7em 2.6em;margin:.6em 0}
+.frage{background:var(--frage);color:var(--frage-ink);font-weight:600}
+.merk{background:var(--merk)}
+:is(.frage,.merk)::before{content:"";position:absolute;left:.9em;top:.82em;width:1.2em;height:1.2em;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+.frage::before{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.5 9.5a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.1.9-1.1 1.7M12 17v.01'/%3E%3C/svg%3E")}
+.merk::before{color:var(--merk-ink);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z'/%3E%3C/svg%3E")}
+.gut{color:var(--gut);font-weight:600}.schlecht{color:var(--schlecht);font-weight:600}
+.unter{font-size:.8em;color:var(--muted)}
+.raster{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;text-align:center;margin:.4em 0}
+.raster>div{padding:1.1em .5em;border-radius:14px;background:var(--ton);transition:background-color .4s,box-shadow .4s}
+.raster>.k{background:none;padding:.3em;color:var(--muted);font-size:.85em;align-self:center}
+.raster .stark{background:var(--schlecht-bg);box-shadow:inset 0 0 0 2px var(--schlecht);font-weight:700}
+.raster .ziel.stark{background:var(--merk);box-shadow:inset 0 0 0 2px var(--gut)}
+.rechnung{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.rechnung th,.rechnung td{text-align:left;padding:.45em .7em .45em 0;border-bottom:1px solid var(--line)}
+.rechnung tr:last-child td{border-bottom:0}
+.rechnung th{color:var(--muted);font-weight:600;font-size:.85em;border-bottom:1.5px solid color-mix(in srgb,var(--fach) 45%,transparent)}
+.punkt{display:inline-block;width:.7em;height:.7em;border-radius:3px;margin-right:.35em}
+#inhalt svg{display:block;width:100%;height:auto;max-height:var(--bild,44vh)}
+#inhalt svg text{fill:var(--muted);font-size:13px;font-family:inherit}
+#inhalt svg text.w{fill:var(--ink);font-weight:600}
+svg .gitter{stroke:var(--line);stroke-width:1}
+.folie{align-self:start;max-height:100%;display:flex;flex-direction:column;background:#fff}
+.folie img{width:100%;flex:none}
+.folie div{font-size:12.5px;padding:9px 16px 11px;color:#666;white-space:nowrap}
+.text{min-height:2.9em;display:grid;place-items:center;text-align:center;font-size:17px;max-width:1000px;margin:0 auto;text-wrap:balance}
+.player{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;background:var(--panel);border-radius:20px;box-shadow:var(--schatten);padding:10px 16px 10px 12px}
+.knoepfe{display:flex;gap:6px;align-items:center}
+.knoepfe button{display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:none;transition:transform .12s,background-color .15s}
+.knoepfe button:hover{background:var(--ton)} .knoepfe button:active{transform:scale(.93)} .knoepfe .sym{width:25px;height:25px;stroke-width:1.8}
+#los{width:48px;height:48px;background:var(--fach);color:#fff} #los:hover{background:color-mix(in srgb,var(--fach) 88%,#000)} #los .sym{width:22px;height:22px;fill:currentColor}
+.leiste{display:flex;gap:3px;height:30px;align-items:center}
+.leiste button{border:0;padding:0;height:30px;min-width:3px;background:none}
+.leiste i{display:block;height:6px;border-radius:99px;background:var(--ton);overflow:hidden;transition:height .2s}
+.leiste button:hover i,.leiste .jetzt i{height:12px}
+.leiste i::after{content:"";display:block;height:100%;width:var(--f,0%);background:var(--fach)}
+.rechts{display:flex;gap:14px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}
+#tempo{position:relative;display:inline-flex;background:var(--ton);border-radius:99px;padding:3px;color:var(--ink)}
+#tempo button{position:relative;z-index:1;border:0;background:none;border-radius:99px;padding:5px 9px;font-size:13px} #tempo .on{font-weight:700}
+#tempo span{position:absolute;left:0;top:3px;bottom:3px;background:var(--panel);border-radius:99px;box-shadow:0 1px 3px rgb(0 0 0/.14);transition:transform .3s cubic-bezier(.22,1,.36,1),width .3s cubic-bezier(.22,1,.36,1)}
+@media (prefers-color-scheme:dark){#tempo span{background:#63646b}.leiste i::after{background:var(--accent)}}
+/* Schmal: Kopf, Text und Abspielleiste bleiben stehen, nur die Mitte scrollt */
+@media (max-width:820px){body{height:100dvh;padding:10px 12px 12px}header div{flex:1 1 100%;min-width:0;padding-right:44px}header h1{font-size:18px}header a{position:absolute;right:12px;top:10px}header label{font-size:13px}.text{font-size:15px;max-height:4.4em;overflow:auto}
+  .buehne,.buehne.ohne,.buehne.oglied{display:block;overflow:auto;border-radius:20px}.buehne.ohne .folie,.buehne.oglied .glied{display:none}.tafel,.folie{box-shadow:none}.tafel{padding:20px}.folie{margin:12px 0 0;max-height:none}.zwei,.drei{grid-template-columns:minmax(0,1fr)}
+  .glied{position:sticky;top:0;z-index:3;max-height:34vh;margin:0 0 12px;box-shadow:0 0 0 1px var(--line),0 10px 24px rgb(15 23 42/.12)} .glied b,.glied button,.glied .gmark{width:calc(100% - 0px)} .glied .gmark{width:calc(100% - 16px)}
+  .player{grid-template-columns:auto 1fr;gap:4px 12px}.leiste{grid-column:1/-1;grid-row:1}.rechts{justify-content:flex-end;gap:10px}#tempo button{padding:5px 6px;font-size:12px}}
+@media (max-width:480px){.player{padding-inline:10px;column-gap:6px}.player .knoepfe{gap:0}.player #tempo button{padding:5px 4px}.rechts{flex-direction:column-reverse;align-items:flex-end;gap:3px}}
+@media (max-height:460px){.text{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><div><span id="fach"></span><h1 id="titel">Podcast</h1></div><button type="button" id="zoomWeg" hidden title="Wieder auf normale Größe (⌘ 0)"></button><label><input type="checkbox" role="switch" id="gliedAn" checked>Gliederung</label><label><input type="checkbox" role="switch" id="folieAn" checked>Originalfolie</label><a href="./" title="Zurück zur App" aria-label="Zurück zur App"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a></header>
+<div class="buehne" id="buehne">
+  <nav class="glied" id="glied" aria-label="Gliederung"></nav>
+  <section class="tafel"><div id="inhalt"></div></section>
+  <section class="folie"><img id="bild" alt=""><div id="bildText"></div></section>
+</div>
+<div class="text" id="text"></div>
+<div class="player">
+  <div class="knoepfe">
+    <button id="zurueck" title="10 Sekunden zurück (Pfeil links)" aria-label="10 Sekunden zurück"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5a8.2 8.2 0 1 1-7.6 5.1M12 4.5L14.6 2M12 4.5l2.6 2.6"/><text x="12" y="15.6" text-anchor="middle">10</text></svg></button>
+    <button id="los" title="Abspielen (Leertaste)" aria-label="Abspielen"></button>
+    <button id="vor" title="10 Sekunden vor (Pfeil rechts)" aria-label="10 Sekunden vor"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5a8.2 8.2 0 1 0 7.6 5.1M12 4.5L9.4 2M12 4.5L9.4 7.1"/><text x="12" y="15.6" text-anchor="middle">10</text></svg></button>
+  </div>
+  <div class="leiste" id="leiste"></div>
+  <div class="rechts"><span id="zeit">0:00</span><div id="tempo" role="group" aria-label="Tempo"><span></span><button type="button" data-t="1">1×</button><button type="button" data-t="1.25">1,25×</button><button type="button" data-t="1.5">1,5×</button><button type="button" data-t="1.75">1,75×</button><button type="button" data-t="2">2×</button></div></div>
+</div>
+<audio id="ton" preload="auto" playsinline></audio>
+<script src="podcast-quelle.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* Bausteine für die Tafeln (werden in NN_Thema.tafeln.js benutzt) */
+const V = {
+  // Senkrechte Balken. werte: [[Name, Zahl, Farbe?]], min/max der Achse, marken: Achsenwerte, hochkant: Namen drehen
+  balken({werte, min = 0, max, marken = [], einheit = '', hochkant = false, zahlen = true, h = 250, w = 440}){
+    const l = 46, r = 10, o = 24, u = hochkant ? 22 + 7.6 * Math.max(...werte.map(x => x[0].length)) : 30, H = h + (hochkant ? u - 30 : 0), f = (w - l - r) / werte.length;
+    const y = v => o + (H - o - u) * (1 - (v - min) / (max - min)), b = Math.min(64, f * .66);
+    return `<svg viewBox="0 0 ${w} ${H}" role="img">` +
+      marken.map(m => `<line class="gitter" x1="${l}" x2="${w - r}" y1="${y(m)}" y2="${y(m)}"/><text x="${l - 8}" y="${y(m) + 4}" text-anchor="end">${m}</text>`).join('') +
+      werte.map(([n, v, c], i) => { const x = l + f * i + (f - b) / 2, yy = y(v), rr = Math.min(4, b / 2, Math.max(0, y(min) - yy));
+        return `<path fill="${c || 'var(--s1)'}" d="M${x} ${y(min)}V${yy + rr}q0 ${-rr} ${rr} ${-rr}H${x + b - rr}q${rr} 0 ${rr} ${rr}V${y(min)}z"><title>${esc(n)}: ${String(v).replace('.', ',')}${einheit}</title></path>` +
+          (zahlen ? `<text class="w" x="${x + b / 2}" y="${yy - 7}" text-anchor="middle">${String(v).replace('.', ',')}${einheit}</text>` : '') +
+          (hochkant ? `<text transform="translate(${x + b / 2 + 4} ${y(min) + 8}) rotate(-90)" text-anchor="end">${esc(n)}</text>` : `<text x="${x + b / 2}" y="${H - 9}" text-anchor="middle">${esc(n)}</text>`); }).join('') + '</svg>';
+  },
+  // Waagerechte Balken, Beschriftung in den Zeilen
+  quer({werte, max, einheit = '', zahlen = true}){
+    const w = 440, l = 140, z = 34, H = werte.length * z + 8;
+    return `<svg viewBox="0 0 ${w} ${H}" role="img">` + werte.map(([n, v, c], i) => { const b = (w - l - 62) * v / max, y = i * z + 8;
+      return `<text x="${l - 10}" y="${y + 15}" text-anchor="end">${esc(n)}</text><path fill="${c || 'var(--s1)'}" d="M${l} ${y}H${l + b - 4}q4 0 4 4V${y + 18}q0 4 -4 4H${l}z"><title>${esc(n)}: ${String(v).replace('.', ',')}${einheit}</title></path>` +
+        (zahlen ? `<text class="w" x="${l + b + 8}" y="${y + 15}">${String(v).replace('.', ',')}${einheit}</text>` : ''); }).join('') + '</svg>';
+  },
+  // Kreisdiagramm. werte: [[Name, Zahl, Farbe]]
+  kreis({werte, namen = true, r = 100}){
+    const s = werte.reduce((a, x) => a + x[1], 0); let w0 = -Math.PI / 2;
+    const p = (w, q) => `${(150 + q * Math.cos(w)).toFixed(1)} ${(120 + q * Math.sin(w)).toFixed(1)}`;
+    return `<svg viewBox="0 0 300 240" role="img">` + werte.map(([n, v, c]) => { const w1 = w0 + 2 * Math.PI * v / s, m = (w0 + w1) / 2;
+      const t = `<path fill="${c}" stroke="var(--panel)" stroke-width="2" d="M150 120L${p(w0, r)}A${r} ${r} 0 ${w1 - w0 > Math.PI ? 1 : 0} 1 ${p(w1, r)}z"><title>${esc(n)}</title></path>` +
+        (namen ? `<text x="${150 + (r + 22) * Math.cos(m)}" y="${124 + (r + 12) * Math.sin(m)}" text-anchor="middle">${esc(n)}</text>` : ''); w0 = w1; return t; }).join('') + '</svg>';
+  },
+  // Linien. reihen: [[Name, [Zahlen], Farbe]], x: Beschriftungen, marken: Achsenwerte, log: logarithmische Achse
+  linien({reihen, x, min, max, marken, log = false, h = 260}){
+    const w = 440, l = 50, r = 84, o = 16, u = 30, k = v => log ? Math.log10(v) : v;
+    const y = v => o + (h - o - u) * (1 - (k(v) - k(min)) / (k(max) - k(min))), X = i => l + 14 + (w - l - r - 14) * i / (x.length - 1);
+    return `<svg viewBox="0 0 ${w} ${h}" role="img">` +
+      marken.map(m => `<line class="gitter" x1="${l}" x2="${w - r}" y1="${y(m)}" y2="${y(m)}"/><text x="${l - 8}" y="${y(m) + 4}" text-anchor="end">${m}</text>`).join('') +
+      x.map((t, i) => `<text x="${X(i)}" y="${h - 8}" text-anchor="middle">${esc(t)}</text>`).join('') +
+      reihen.map(([n, v, c]) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" points="${v.map((q, i) => X(i) + ',' + y(q)).join(' ')}"/>` +
+        (v.length < 5 ? v.map((q, i) => `<circle cx="${X(i)}" cy="${y(q)}" r="5" fill="${c}" stroke="var(--panel)" stroke-width="2"><title>${esc(n)}: ${q}</title></circle>`).join('') : '') +
+        `<text class="w" x="${X(v.length - 1) + 12}" y="${y(v[v.length - 1]) + 4}">${esc(n)}</text>`).join('') + '</svg>';
+  },
+  // Die zwei Klausur-Ebenen: Text und Sekunde, ab der er erscheint
+  ebenen: (tt, technisch, bt, bwl) => `<div class="zwei" style="margin-top:.7em"><div class="ebene" data-ab="${tt}"><b>Technisch in Tableau</b>${technisch}</div><div class="ebene" data-ab="${bt}"><b>Betriebswirtschaftlich</b>${bwl}</div></div>`
+};
+
+const pfad = new URLSearchParams(location.search).get('d') || '';
+const lade = src => new Promise((ok, nein) => { const s = document.createElement('script'); s.src = encodeURI(src); s.onload = ok; s.onerror = () => nein(new Error(src)); document.head.append(s); });
+const FACHFARBE = {};   // Fachfarbe kommt im Paket mit (Fachnamen stehen nur verschlüsselt)   // wie Dashboard.html
+const fachName = Object.keys(FACHFARBE).find(k => pfad.includes('/' + k)); if (fachName) document.documentElement.style.setProperty('--fach', FACHFARBE[fachName]);
+const spielKnopf = laeuft => { $('los').innerHTML = `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="${laeuft ? 'M8 6v12M16 6v12' : 'M8 5.5v13l10.5-6.5z'}"${laeuft ? ' stroke-width="4"' : ''}/></svg>`;
+  $('los').title = (laeuft ? 'Pause' : 'Abspielen') + ' (Leertaste)'; $('los').setAttribute('aria-label', laeuft ? 'Pause' : 'Abspielen'); };
+spielKnopf(false);
+const uhr = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+/* Datenquelle: am Mac die Dateien im Fachordner. Die Handy-App (kk-app/podcast.html) setzt vorher window.PODCAST_QUELLE,
+   das liefert dieselben Daten aus dem verschlüsselten Paket (Tafeln dort schon fertig als HTML). */
+async function dateiQuelle(){
+  if (!/^Fa?[^.:\\]+\/Podcasts\/[^.:\\/]+$/.test(pfad)) throw new Error('Kein Podcast angegeben');
+  await Promise.all([lade(pfad + '.tafeln.js'), lade(pfad + '.mitschrift.js')]);
+  const D = window.TAFELN(V);
+  return {D, M: window.MITSCHRIFT, merk: 'podcast-' + pfad, audio: encodeURI(pfad.replace(/[^/]+$/, '') + D.audio), bild: n => D.folien + 's' + n + '.png'};
+}
+(async () => {
+  const Q = await (window.PODCAST_QUELLE || dateiQuelle)();
+  const D = Q.D, T = D.tafeln, M = Q.M, ton = $('ton'), merk = Q.merk;
+  if (Q.farbe) document.documentElement.style.setProperty('--fach', Q.farbe);
+  let dauer = M[M.length - 1].bis, i = -1, wunsch = null;
+  document.title = D.titel; $('titel').textContent = D.titel; $('fach').textContent = D.fach;
+  ton.src = Q.audio;
+
+  // Zeitleiste: ein Abschnitt pro Tafel, Klick springt an die Stelle
+  $('leiste').innerHTML = T.map(t => `<button type="button" title="${uhr(t.t)} ${esc(t.titel)}" aria-label="${esc(t.titel)}"><i></i></button>`).join('');
+  const teile = [...$('leiste').children], ende = n => n + 1 < T.length ? T[n + 1].t : dauer;
+  teile.forEach((b, n) => { b.style.flex = ende(n) - T[n].t; b.onclick = e => { const r = b.getBoundingClientRect();
+    spring(T[n].t + (e.detail ? (e.clientX - r.left) / r.width * (ende(n) - T[n].t) : 0)); }; });
+
+  // Gliederung: ein Eintrag pro Tafel, Überschriften aus „teil“
+  const teilVon = []; T.forEach((x, n) => teilVon[n] = x.teil || teilVon[n - 1] || '');
+  $('glied').innerHTML = '<span class="gmark"></span>' + T.map((x, n) => (x.teil ? `<b>${esc(x.teil)}</b>` : '') + `<button type="button">${esc(x.titel)}</button>`).join('');
+  const punkte = [...$('glied').querySelectorAll('button')], koepfe = [...$('glied').querySelectorAll('b')];
+  punkte.forEach((b, n) => b.onclick = () => spring(T[n].t));
+  function hier(){
+    const b = punkte[i], g = $('glied'), m = g.firstElementChild; if (!b) return;
+    punkte.forEach((x, k) => { x.classList.toggle('war', k < i); x.classList.toggle('jetzt', k === i); k === i ? x.setAttribute('aria-current', 'true') : x.removeAttribute('aria-current'); });
+    koepfe.forEach(x => x.classList.toggle('hier', x.textContent === teilVon[i]));
+    $('fach').textContent = (schmal() ? [T[i].titel] : [D.fach, teilVon[i], T[i].titel].filter(Boolean)).join(' › ');
+    m.style.height = b.offsetHeight + 'px'; m.style.transform = `translateY(${b.offsetTop}px)`;
+    g.scrollTo({top: b.offsetTop - g.clientHeight / 2 + b.offsetHeight / 2, behavior: 'smooth'});
+  }
+  const schmal = () => innerWidth <= 820, gMerk = 'podcast-gliederung';
+  const gliedStart = () => { try { $('gliedAn').checked = schmal() ? false : localStorage.getItem(gMerk) !== '0'; } catch (e) {} };
+  gliedStart(); matchMedia('(max-width:820px)').onchange = () => { gliedStart(); gliedZeigen(); };
+  const gliedZeigen = () => { $('buehne').classList.toggle('oglied', !$('gliedAn').checked); hier(); };
+  $('gliedAn').onchange = () => { if (!schmal()) try { localStorage.setItem(gMerk, $('gliedAn').checked ? '1' : '0'); } catch (e) {} gliedZeigen(); };
+  addEventListener('resize', hier); gliedZeigen();
+
+  function spring(s){ s = Math.max(0, Math.min(dauer - .5, s)); if (ton.readyState) ton.currentTime = s; else wunsch = s; zeige(s); }
+  function zeige(s){
+    let n = 0; while (n + 1 < T.length && T[n + 1].t <= s) n++;
+    if (n !== i) { i = n; $('inhalt').innerHTML = `<p class="nr">Tafel ${n + 1} von ${T.length}</p><h2>${esc(T[n].titel)}</h2>` + T[n].html; $('inhalt').parentNode.scrollTo(0, 0); hier();
+      passend(); $('inhalt').classList.remove('neu'); void $('inhalt').offsetWidth; $('inhalt').classList.add('neu'); teile.forEach((b, k) => b.classList.toggle('jetzt', k === n)); }
+    $('inhalt').querySelectorAll('[data-ab]').forEach(e => e.classList.toggle('da', s >= +e.dataset.ab));
+    $('inhalt').querySelectorAll('[data-stark]').forEach(e => e.classList.toggle('stark', s >= +e.dataset.stark));
+    const f = (T[n].folien || []).filter(x => x[0] <= s).pop();
+    $('buehne').classList.toggle('ohne', !f || !$('folieAn').checked);
+    if (f && $('bild').dataset.n !== String(f[1])) { $('bild').dataset.n = f[1]; $('bild').src = Q.bild(f[1]); $('bild').alt = 'Folie ' + f[1]; $('bildText').textContent = 'Originalfolie ' + f[1]; }
+    const m = M.filter(x => x.von <= s + .1).pop(); $('text').textContent = m ? m.text : '';
+    teile.forEach((b, k) => b.firstChild.style.setProperty('--f', Math.max(0, Math.min(100, (s - T[k].t) / (ende(k) - T[k].t) * 100)) + '%'));
+    $('zeit').textContent = uhr(s) + ' / ' + uhr(dauer);
+  }
+  // Tafelschrift so groß, dass alles ohne Scrollen passt (auch wenn die Folie dazukommt oder geht)
+  const tafel = $('inhalt').parentNode, folie = $('bild').parentNode, zoom = new Map([[tafel, 1], [folie, 1]]);
+  function passend(){
+    const t = tafel, e = $('inhalt').style, x = t.scrollLeft, y = t.scrollTop;
+    e.zoom = e.width = e.maxWidth = ''; e.setProperty('--bild', innerHeight * .44 + 'px');
+    if (schmal()) e.fontSize = '';
+    else { let g = Math.min(26, t.clientWidth / 30);
+      for (e.fontSize = g + 'px'; g > 14 && t.scrollHeight > t.clientHeight; e.fontSize = (g -= .5) + 'px'); }
+    if (zoom.get(t) !== 1) { const b = $('inhalt').offsetWidth; e.maxWidth = 'none'; e.width = b + 'px'; e.zoom = zoom.get(t); t.scrollTo(x, y); }
+  }
+  // Zoomen (zwei Finger, ⌘/Strg + Mausrad, ⌘ + und −) vergrößert nur Tafel oder Folie. Kopf, Gliederung und Abspielleiste bleiben stehen.
+  function zoomen(feld, z, mx, my){
+    z = Math.max(1, Math.min(5, z)); if (z < 1.02) z = 1;
+    const was = feld === tafel ? $('inhalt') : $('bild'), r0 = was.getBoundingClientRect(), k = feld.getBoundingClientRect();
+    if (mx === undefined) { mx = k.left + k.width / 2; my = k.top + Math.min(k.height, innerHeight) / 2; }
+    const px = (mx - r0.left) / r0.width, py = (my - r0.top) / r0.height;
+    zoom.set(feld, z); feld === tafel ? passend() : $('bild').style.width = z === 1 ? '' : z * 100 + '%';
+    const r = was.getBoundingClientRect(); feld.scrollLeft += r.left + px * r.width - mx;
+    const dy = r.top + py * r.height - my, vor = feld.scrollTop; feld.scrollTop += dy;
+    if (schmal()) $('buehne').scrollTop += dy - (feld.scrollTop - vor);
+    const g = Math.max(...zoom.values()); $('zoomWeg').hidden = g === 1; $('zoomWeg').textContent = Math.round(g * 100) + ' % ×';
+  }
+  const zoomAus = () => { zoomen(tafel, 1); zoomen(folie, 1); };
+  $('zoomWeg').onclick = zoomAus;
+  const unter = e => folie.contains(e.target) ? folie : tafel;
+  addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const f = unter(e);
+    zoomen(f, zoom.get(f) * Math.exp(-Math.max(-40, Math.min(40, e.deltaY)) / 120), e.clientX, e.clientY); }, {passive: false});
+  let gStart = 1;   // Safari meldet zwei Finger als gesture…
+  addEventListener('gesturestart', e => { e.preventDefault(); gStart = zoom.get(unter(e)); }, {passive: false});
+  addEventListener('gesturechange', e => { e.preventDefault(); zoomen(unter(e), gStart * e.scale, e.clientX, e.clientY); }, {passive: false});
+  addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomen(tafel, zoom.get(tafel) * 1.2); }
+    else if (e.key === '-') { e.preventDefault(); zoomen(tafel, zoom.get(tafel) / 1.2); }
+    else if (e.key === '0') { e.preventDefault(); zoomAus(); } });
+  new ResizeObserver(passend).observe(tafel);
+  const stand = () => { try { localStorage.setItem(merk, ton.currentTime); } catch (e) {} };
+  const los = () => ton.paused ? ton.play() : ton.pause();
+  $('los').onclick = los; $('zurueck').onclick = () => spring(ton.currentTime - 10); $('vor').onclick = () => spring(ton.currentTime + 10);
+  $('folieAn').onchange = () => zeige(ton.currentTime);
+  const tempo = [...$('tempo').querySelectorAll('button')];
+  const marke = () => { const b = $('tempo').querySelector('.on'), m = $('tempo').firstElementChild; m.style.width = b.offsetWidth + 'px'; m.style.transform = `translateX(${b.offsetLeft}px)`; };
+  const tempoSetzen = b => { tempo.forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); ton.playbackRate = ton.defaultPlaybackRate = +b.dataset.t; marke(); };
+  tempo.forEach(b => b.onclick = () => { tempoSetzen(b); b.blur(); }); tempoSetzen(tempo[0]); addEventListener('resize', marke);
+  ton.onplay = () => spielKnopf(true); ton.onpause = () => { spielKnopf(false); stand(); };
+  ton.ontimeupdate = () => { zeige(ton.currentTime); if (!ton.paused) stand(); };
+  ton.onloadedmetadata = () => { dauer = ton.duration; if (wunsch !== null) { ton.currentTime = wunsch; wunsch = null; } };
+  ton.onerror = () => $('text').textContent = 'Der Podcast konnte nicht geladen werden.';
+  addEventListener('keydown', e => { if (/INPUT|BUTTON|^A$/.test(e.target.tagName) && e.key === ' ') return;
+    if (e.key === ' ') { e.preventDefault(); los(); } else if (e.key === 'ArrowLeft') spring(ton.currentTime - 10); else if (e.key === 'ArrowRight') spring(ton.currentTime + 10); });
+  let start = 0; try { start = +localStorage.getItem(merk) || 0; } catch (e) {}
+  spring(start > dauer - 5 ? 0 : start);
+})().catch(e => { $('inhalt').innerHTML = e && e.meldung ? '<h2>' + esc(e.meldung[0]) + '</h2><p>' + esc(e.meldung[1]) + '</p>' : '<h2>Vorlesung nicht gefunden</h2><p>Öffne sie über das Dashboard: Fächer, dann „Podcast“ beim Thema.</p>'; $('buehne').classList.add('ohne'); console.error(e); });
+</script>
+</body>
+</html>
