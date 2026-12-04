@@ -665,6 +665,19 @@ nav.tabs > .gmark{background:rgba(120,120,128,.16);border-radius:999px}
   .vorschlag .tag,.vfach{color:#fff}
   nav.tabs{background:color-mix(in srgb,var(--panel) 78%,transparent)}
 }
+/* Fachfarben wie die Fachkarten im Dashboard: Karte zart in der Fachfarbe, Felder darin weiß, Lernzettel-Knopf etwas kräftiger */
+:is(li.vorschlag,.haupt[style*="--f"],.fach,details.quizfach,.frage){--feld:#fff;background:color-mix(in srgb,var(--f) 7%,#fff)}
+.liste:has(> li.vorschlag){background:none;box-shadow:none;overflow:visible;display:flex;flex-direction:column;gap:10px}
+.liste > li.vorschlag{border-radius:var(--r-l);box-shadow:var(--schatten)} .liste > li.vorschlag::before{display:none}
+.fach .zknoepfe .lang{background:color-mix(in srgb,var(--f) 14%,#fff);color:var(--ink)}
+.fach .zknoepfe .kurz{background:#fff}
+.haupt[style*="--f"] .pfeil{background:var(--f);color:#fff}
+.fach details.fachteil,.fach .themen li{border-color:color-mix(in srgb,var(--f) 14%,transparent)}
+@media (prefers-color-scheme:dark){
+  :is(li.vorschlag,.haupt[style*="--f"],.fach,details.quizfach,.frage){--feld:var(--hoch);background:color-mix(in oklab,var(--f) 9%,var(--panel))}
+  .fach .zknoepfe .lang{background:color-mix(in oklab,var(--f) 22%,var(--panel));color:var(--ink)}
+  .fach .zknoepfe .kurz{background:var(--hoch)}
+}
 @media (prefers-reduced-motion:reduce){details::details-content,.gleit > .gmark,details.fachteil summary::before,#leser,.podspieler,.meldebox,.toast{transition:none!important;animation:none!important}}
 </style>
 <style id="zettelStil"></style>
@@ -710,7 +723,7 @@ body{padding-top:env(safe-area-inset-top,0px)}
   <button class="haupt" id="schlossKnopf" type="submit"><span>Öffnen</span><span class="pfeil">→</span></button>
   <p id="schlossMeldung" hidden></p>
   <p class="sub">Die Daten sind verschlüsselt und werden nur auf diesem Handy entschlüsselt.</p>
-  <p class="sub" style="font-size:11px;opacity:.7">App-Version 01812c</p>
+  <p class="sub" style="font-size:11px;opacity:.7">App-Version d43496</p>
 </form></div>
 <script src="start.js"></script>
 </body></html>
