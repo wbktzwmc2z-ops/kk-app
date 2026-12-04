@@ -608,7 +608,7 @@ function spielePodcast(fi, nr){
   // je nach Server nach ein paar Sekunden ab. (Herunterladen erlaubt die Artifact-Seite für MP3 nicht.)
   fetch(p.pfad).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => {
     if (!box.isConnected) return;
-    const url = URL.createObjectURL(new Blob([b], { type: p.pfad.endsWith('.m4a') ? 'audio/mp4' : 'audio/mpeg' }));
+    const url = URL.createObjectURL(new Blob([b], { type: /\.(m4a|mp4)$/.test(p.pfad) ? 'audio/mp4' : 'audio/mpeg' }));
     a.src = url; a.hidden = false; info.hidden = true;
     a.playbackRate = rate; a.play().catch(() => {});
   }).catch(() => { info.textContent = 'Konnte nicht geladen werden (nur mit Internet).'; });
