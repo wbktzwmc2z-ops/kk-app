@@ -478,8 +478,9 @@ var seite = 'heute';   // var: die Datenbank-Abfrage oben liest sie evtl. schon 
 function seiteAusHash(){
   const h = location.hash.replace('#', '');
   const vorher = seite;
-  seite = h === 'zettel' ? 'faecher' : ['heute', 'quiz', 'faecher', 'einstellungen'].includes(h) ? h : 'heute';
+  seite = h === 'zettel' ? 'faecher' : ['heute', 'quiz', 'faecher', 'offline', 'einstellungen'].includes(h) ? h : 'heute';
   if (seite === 'faecher' && vorher !== 'faecher') { fachAuswahl = null; offeneFaecher.clear(); }   // neu auf „Fächer“: Gesamtansicht, alles zu
+  if (seite === 'faecher' && fachNachSprung !== null) { fachAuswahl = fachNachSprung; fachNachSprung = null; }   // vom Reiter „Offline“ direkt zu einem Fach
   farbschemaSetzen();
   document.querySelectorAll('nav.tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.s === seite ? 'page' : 'false'));
   render();
@@ -498,7 +499,7 @@ function render(){
   const app = $('#app');
   if (!D) { app.innerHTML = '<section><h1>Keine Daten</h1><p class="sub">Am Mac „Handy aktualisieren“ sagen.</p></section>'; return; }
   document.body.classList.toggle('im-quiz', seite === 'quiz' && !!runde);   // im Quiz kein „…“-Knopf über dem Fortschrittsbalken
-  app.innerHTML = ({heute: seiteHeute, quiz: seiteQuiz, faecher: seiteFaecher, einstellungen: seiteEinstellungen})[seite]();
+  app.innerHTML = ({heute: seiteHeute, quiz: seiteQuiz, faecher: seiteFaecher, offline: seiteOffline, einstellungen: seiteEinstellungen})[seite]();
 }
 
 /* ---------- Heute ---------- */
@@ -596,11 +597,14 @@ function fachInhaltHtml(){
     const bar = ['sicher', 'gelernt', 'wackelig'].map(s => `<span style="width:${zahl(s) / n * 100}%;background:var(--${s})"></span>`).join('');
     const tage = f.klausur ? tageBis(f.klausur) : null;
     // 1. Lernzettel und Cheat Sheets (das Wichtigste)
-    const nrs = [...new Set([...f.zettel.map(z => z.nr), ...f.cheats.map(z => z.nr)])].sort();
+    // in der Offline-App auch Themen, zu denen es nur einen Podcast mit Tafel gibt (noch ohne Lernzettel)
+    const podNrs = window.__KK ? (f.podPakete || []).map(v => v.nr).filter(Boolean) : [];
+    const nrs = [...new Set([...f.zettel.map(z => z.nr), ...f.cheats.map(z => z.nr), ...podNrs])].sort();
     const zettel = nrs.map(nr => {
       const z = f.zettel.find(x => x.nr === nr), c = f.cheats.find(x => x.nr === nr);
-      return `<li class="zrow"><div class="zkopf"><span class="nr">${nr}</span><span class="t">${esc((z || c).titel.replace(/^\d+\s*[_.:-]?\s*/, ''))}</span></div>
-        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK && (f.podcasts || []).some(p => p.nr === nr) ? `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}')">${ICO.ohr} Podcast anhören</button>` : ''}${window.__KK && (f.vorlesungen || []).some(v => v.nr === nr) ? `<button class="zweit pod" type="button" onclick="location.href='podcast.html?id=${(f.vorlesungen.find(v => v.nr === nr) || {}).id}'">${ICO.ohr} Podcast mit Tafel</button>` : ''}</div></li>`;
+      const titel = (z || c) ? (z || c).titel : ((f.themen.find(t => t.nr === nr) || {}).titel || ((f.podPakete || []).find(v => v.nr === nr) || {}).titel || '');
+      return `<li class="zrow"><div class="zkopf"><span class="nr">${nr}</span><span class="t">${esc(titel.replace(/^\d+\s*[_.:-]?\s*/, ''))}</span></div>
+        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK && (f.podcasts || []).some(p => p.nr === nr) ? `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}')">${ICO.ohr} Podcast anhören</button>` : ''}${window.__KK ? (l => l.map(v => `<button class="zweit pod" type="button" onclick="location.href='podcast.html?id=${esc(v.id)}'">${ICO.ohr} ${l.length > 1 ? esc(v.titel) : 'Podcast mit Tafel'}</button>`).join(''))((f.podPakete || []).filter(v => v.nr === nr)) : ''}</div></li>`;
     }).join('');
     // 2. Themen mit Status (weniger wichtig), Schwächen darunter
     const themen = f.themen.map(t => `<li><span class="nr">${t.nr}</span><span class="t">${esc(t.titel)}${istFaellig(f, t) ? ' <span class="countdown warn">fällig</span>' : ''}</span><span class="pill ${t.status}">${t.status}</span></li>`).join('');
@@ -612,7 +616,7 @@ function fachInhaltHtml(){
       <div class="kopf"><div><span class="tag">${esc(f.kurz)}</span><div class="name">${esc(f.name)}</div><div class="sub">${gel} von ${f.themen.length} Themen gelernt (${Math.round(gel / n * 100)} %)</div></div>
         ${tage !== null && tage >= 0 ? `<span class="countdown${tage < 21 ? ' warn' : ''}">${tage} Tage</span>` : ''}</div>
       <div class="bar">${bar}</div>
-      <details class="fachteil"${auf('z')} ${merk('z')}><summary>Lernzettel und Cheat Sheets <span class="zahl">${nrs.length}</span></summary>
+      <details class="fachteil"${auf('z')} ${merk('z')}><summary>Lernzettel und Cheat Sheets${podNrs.length ? ' · Podcasts' : ''} <span class="zahl">${nrs.length}</span></summary>
         ${nrs.length ? `<ul class="themen zettelliste">${zettel}</ul>` : '<p class="sub">Noch keine Lernzettel.</p>'}</details>
       <details class="fachteil neben"${auf('t')} ${merk('t')}><summary>Themen und Schwächen <span class="zahl">${f.themen.length}${nF ? ` · ${nF} fällig` : ''}</span></summary>
         <ul class="themen">${themen}</ul>${schw}</details>
@@ -664,10 +668,41 @@ function zettelTrefferHtml(){
   return eintraege.length ? `<ul class="liste zl">${eintraege.join('')}</ul>` : '<p class="leer">Nichts gefunden.</p>';
 }
 
+/* ---------- Offline: was auf diesem Handy ohne Internet geht ---------- */
+let fachNachSprung = null;
+function zuFachSpringen(fi){ fachNachSprung = fi; geheZu('faecher'); }
+function seiteOffline(){
+  const pod = window.KK_POD ? window.KK_POD.listeHtml(FAECHER) : '';
+  const nZ = FAECHER.reduce((n, f) => n + f.zettel.length, 0), nC = FAECHER.reduce((n, f) => n + f.cheats.length, 0);
+  return `<section><h1>Offline</h1><p class="sub">Was du auf diesem Handy ohne Internet nutzen kannst, z. B. im Flugzeug.</p></section>
+  ${pod || (window.__KK ? '<section><h2>Podcasts mit Tafel</h2><p class="leer">Noch keine Podcasts mit Tafel.</p></section>' : '')}
+  <section><h2>Lernzettel und Cheat Sheets</h2>
+    <p class="sub">${ICO.haken} Immer offline dabei: ${nZ} Lernzettel und ${nC} Cheat Sheets stecken in den App-Daten und kommen mit jedem Aktualisieren automatisch mit. Du musst nichts laden.</p>
+    <ul class="liste">${FAECHER.map((f, fi) => (f.zettel.length || f.cheats.length) ? `<li style="--f:${fachFarbe(f.name)};cursor:pointer" role="button" tabindex="0" onclick="zuFachSpringen(${fi})" onkeydown="if(event.key==='Enter')zuFachSpringen(${fi})"><span class="tag">${esc(f.kurz)}</span><span class="txt">${esc(f.name)}<div class="klein">${f.zettel.length} Lernzettel · ${f.cheats.length} Cheat Sheets · ✓ offline</div></span><span class="pfeil" aria-hidden="true">${ICO.vor}</span></li>` : '').join('')}</ul>
+    ${standHinweis()}</section>`;
+}
+/* Welche Podcasts auf diesem Handy gespeichert sind, als eigener Eintrag „podcasts-handy“ über den Briefkasten zum Mac schicken
+   (nur wenn sich etwas geändert hat). Das Dashboard am Mac zeigt damit „auf dem Handy“. */
+async function podStandMelden(){
+  if (!window.KK_POD || !window.__KK || !KK_POD.alleDa) return;
+  // Reste aufräumen: Wird eine Folge am Mac neu gebaut, bekommt sie eine neue Kennung; die alte Datei braucht niemand mehr
+  const bekannt = new Set(FAECHER.flatMap(f => (f.podPakete || []).map(v => v.id)));
+  if (bekannt.size) for (const id of await KK_POD.alleDa()) if (!bekannt.has(id)) await KK_POD.loeschen(id);
+  const ids = (await KK_POD.alleDa()).sort(), sig = ids.join(',');
+  if (speicher.get('podGemeldet', null) === sig) return;
+  speicher.set('podGemeldet', sig);
+  const jetzt = new Date().toISOString();
+  const offen = speicher.get('offeneRunden', []).filter(x => x.id !== 'podcasts-handy');
+  offen.push({id: 'podcasts-handy', typ: 'podcasts', tag: HEUTE, start: jetzt, ende: jetzt, ids, antworten: []});
+  speicher.set('offeneRunden', offen.slice(-120));
+  if (window.__KK.senden) window.__KK.senden();
+}
+window.kkPodGeaendert = podStandMelden;
+
 /* ---------- Einstellungen ---------- */
 function seiteEinstellungen(){
   return `<section><h1>Einstellungen</h1>${standHinweis()}</section>
-  ${window.KK_POD ? window.KK_POD.listeHtml(FAECHER) : ''}
+  ${window.KK_POD && FAECHER.some(f => (f.podPakete || []).length) ? `<section><h2>Podcasts für unterwegs</h2><p class="sub">Laden, löschen und alles, was offline geht, steht jetzt im Reiter „Offline“.</p><div class="reihe"><button class="zweit" type="button" onclick="geheZu('offline')">Zu „Offline“</button></div></section>` : ''}
   ${window.__KK ? window.__KK.einstellungenHtml()
     : `<section><h2>App</h2><p class="sub">${dbStatus === 'ok' ? 'Verbunden: Ergebnisse werden gespeichert und beim nächsten Chat am Mac übernommen.' : 'Ohne Verbindung: Ergebnisse bleiben auf dem Handy, am Ende einer Runde kannst du sie kopieren.'}</p></section>`}`;
 }
@@ -1406,3 +1441,4 @@ function quizEnde(){
 })();
 
 seiteAusHash();
+setTimeout(podStandMelden, 4000);

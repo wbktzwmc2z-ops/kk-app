@@ -51,7 +51,7 @@ header a{display:grid;place-items:center;width:36px;height:36px;border-radius:50
 .glied .gmark{position:absolute;left:8px;top:0;width:232px;border-radius:10px;background:var(--accent-soft);transition:transform .4s cubic-bezier(.22,1,.36,1),height .4s}
 #zoomWeg{border:0;border-radius:99px;min-height:32px;padding:4px 13px;background:var(--accent-soft);color:var(--accent);font-size:13px;font-weight:650;font-variant-numeric:tabular-nums} #zoomWeg[hidden]{display:none}
 #fach{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.folie{transition:opacity .3s} .buehne.ohne .folie{opacity:0;visibility:hidden}
+html,.tafel,.folie,.buehne{touch-action:pan-x pan-y} .folie{transition:opacity .3s} .buehne.ohne .folie{opacity:0;visibility:hidden}
 .tafel,.folie{background:var(--panel);border-radius:20px;box-shadow:var(--schatten);min-height:0;overflow:auto}
 .tafel{padding:24px 30px;container-type:inline-size}
 #inhalt{font-size:17px;max-width:1080px;margin:0 auto}
@@ -276,9 +276,19 @@ async function dateiQuelle(){
   const unter = e => folie.contains(e.target) ? folie : tafel;
   addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const f = unter(e);
     zoomen(f, zoom.get(f) * Math.exp(-Math.max(-40, Math.min(40, e.deltaY)) / 120), e.clientX, e.clientY); }, {passive: false});
-  let gStart = 1;   // Safari meldet zwei Finger als gesture…
-  addEventListener('gesturestart', e => { e.preventDefault(); gStart = zoom.get(unter(e)); }, {passive: false});
-  addEventListener('gesturechange', e => { e.preventDefault(); zoomen(unter(e), gStart * e.scale, e.clientX, e.clientY); }, {passive: false});
+  let gStart = 1;   // Safari am Mac meldet zwei Finger auf dem Trackpad als gesture…
+  const beruehrung = 'ontouchstart' in window;   // am Handy übernehmen das die touch-Ereignisse unten
+  addEventListener('gesturestart', e => { e.preventDefault(); if (!beruehrung) gStart = zoom.get(unter(e)); }, {passive: false});
+  addEventListener('gesturechange', e => { e.preventDefault(); if (!beruehrung) zoomen(unter(e), gStart * e.scale, e.clientX, e.clientY); }, {passive: false});
+  // Handy: zwei Finger auf Tafel oder Folie zoomen nur dieses Feld, ein Finger verschiebt darin
+  let pinch = null;
+  const abst = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+  addEventListener('touchstart', e => { if (e.touches.length !== 2) return; const f = unter(e);
+    if (!tafel.contains(e.target) && !folie.contains(e.target)) return; e.preventDefault(); pinch = {f, d: abst(e.touches), z: zoom.get(f)}; }, {passive: false});
+  addEventListener('touchmove', e => { if (!pinch || e.touches.length !== 2) return; e.preventDefault();
+    zoomen(pinch.f, pinch.z * abst(e.touches) / pinch.d, (e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2); }, {passive: false});
+  addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+  addEventListener('touchcancel', () => { pinch = null; });
   addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey) return;
     if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomen(tafel, zoom.get(tafel) * 1.2); }
     else if (e.key === '-') { e.preventDefault(); zoomen(tafel, zoom.get(tafel) / 1.2); }

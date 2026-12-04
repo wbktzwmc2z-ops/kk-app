@@ -1,6 +1,6 @@
 /* Podcasts mit Tafel in der Offline-App.
    - KK_POD: Pakete herunterladen, prüfen, löschen (Speicher „kk-podcasts“, bleibt offline erhalten).
-     Die App (index.html) zeigt damit unter Einstellungen „Podcasts für unterwegs“.
+     Die App (index.html) zeigt damit im Reiter „Offline“ die Podcasts; jede Änderung meldet sie über window.kkPodGeaendert an den Mac.
    - In podcast.html: window.PODCAST_QUELLE holt das Paket (aus dem Speicher oder, wenn nötig, aus dem Netz),
      entschlüsselt es mit dem auf diesem Handy gemerkten Schlüssel und gibt dem Player Tafeln, Mitschrift, Ton und Folien.
    Die Pakete liegen verschlüsselt auf dem Server (podcasts/<id>.enc), Titel stehen nur in den verschlüsselten Daten. */
@@ -49,6 +49,10 @@
       return buf;
     },
     async loeschen(id) { try { const c = await caches.open(SPEICHER); await c.delete(url(id)); } catch (e) {} },
+    // Kennungen aller auf diesem Handy gespeicherten Pakete
+    async alleDa() {
+      try { const c = await caches.open(SPEICHER); return (await c.keys()).map(r => (new URL(r.url).pathname.match(/([0-9a-f]{16})\.enc$/) || [])[1]).filter(Boolean); } catch (e) { return []; }
+    },
     async entpacken(buf) {
       const schluessel = await hole('schluessel');
       if (!schluessel) throw Object.assign(new Error('schluessel'), {meldung: ['Erst die App öffnen', 'Öffne einmal die App und melde dich mit „Auf diesem Handy merken“ an. Danach geht der Podcast auch offline.']});
@@ -61,23 +65,27 @@
       return {D: meta.D, M: meta.M, merk: meta.merk, farbe: meta.farbe, audio: blob('audio'), bild: n => bilder['s' + n] || ''};
     },
 
-    /* Abschnitt „Podcasts für unterwegs“ in den Einstellungen der App */
+    /* Abschnitt „Podcasts mit Tafel“ im Reiter „Offline“ der App */
     listeHtml(faecher) {
       const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
       const alle = [];
-      (faecher || []).forEach(f => (f.vorlesungen || []).forEach(v => alle.push(Object.assign({kurz: f.kurz}, v))));
+      (faecher || []).forEach(f => (f.podPakete || []).forEach(v => alle.push(Object.assign({kurz: f.kurz}, v))));
       if (!alle.length) return '';
       setTimeout(() => KK_POD.status(), 0);
       const mb = b => (b / 1048576).toFixed(1).replace('.', ',') + ' MB', min = s => Math.round(s / 60) + ' Min';
-      return `<section><h2>Podcasts für unterwegs</h2>
-        <p class="sub">Einmal mit Internet laden (am besten im WLAN), dann gehen Podcast, Tafeln und Folien auch im Flugmodus.</p>
+      return `<section><h2>Podcasts mit Tafel</h2>
+        <p class="sub">Einmal mit Internet laden (am besten im WLAN), dann gehen Podcast, Tafeln und Folien auch im Flugmodus. <b id="podZahl"></b></p>
         <ul class="liste">${alle.map(v => `<li data-pod="${esc(v.id)}"><span class="txt">${esc(v.kurz)} ${esc(v.nr)} · ${esc(v.titel)}<div class="klein">${min(v.dauer)} · ${mb(v.groesse)} · <span class="podstand">…</span></div></span>
           <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="zweit podlad" type="button" onclick="KK_POD.knopf('${esc(v.id)}')">Laden</button>
           <button class="zweit" type="button" onclick="location.href='podcast.html?id=${esc(v.id)}'">Öffnen</button></span></li>`).join('')}</ul>
         <div class="reihe" style="margin-top:10px"><button class="zweit" type="button" onclick="KK_POD.alleLaden()">Alle laden</button></div></section>`;
     },
     async status() {
-      for (const li of document.querySelectorAll('[data-pod]')) {
+      const lis = [...document.querySelectorAll('[data-pod]')], da = new Set(await KK_POD.alleDa());
+      const z = document.getElementById('podZahl');
+      if (z) z.textContent = lis.filter(li => da.has(li.dataset.pod)).length + ' von ' + lis.length + ' gespeichert.';
+      if (window.kkPodGeaendert) window.kkPodGeaendert();
+      for (const li of lis) {
         const da = await KK_POD.da(li.dataset.pod);
         li.querySelector('.podstand').textContent = da ? '✓ offline gespeichert' : 'noch nicht geladen';
         li.querySelector('.podlad').textContent = da ? 'Löschen' : 'Laden';
@@ -108,11 +116,11 @@
     window.PODCAST_QUELLE = async () => {
       const id = new URLSearchParams(location.search).get('id') || '';
       const inhalt = document.getElementById('inhalt');
-      if (!gueltig(id)) throw Object.assign(new Error('id'), {meldung: ['Podcast nicht gefunden', 'Öffne ihn über die App: Einstellungen, „Podcasts für unterwegs“.']});
+      if (!gueltig(id)) throw Object.assign(new Error('id'), {meldung: ['Podcast nicht gefunden', 'Öffne ihn über die App: Reiter „Offline“ oder bei den Lernzetteln unter „Fächer“.']});
       inhalt.innerHTML = '<h2>Wird geladen …</h2>';
       let buf;
       try { buf = await KK_POD.laden(id, f => { inhalt.innerHTML = '<h2>Wird geladen … ' + Math.round(f * 100) + ' %</h2><p>Danach ist der Podcast auf diesem Handy gespeichert und geht auch offline.</p>'; }); }
-      catch (e) { throw Object.assign(e, {meldung: e.offline ? ['Noch nicht offline gespeichert', 'Lade den Podcast einmal mit Internet (App: Einstellungen, „Podcasts für unterwegs“).'] : ['Laden fehlgeschlagen', 'Bitte später mit Internet noch einmal versuchen.']}); }
+      catch (e) { throw Object.assign(e, {meldung: e.offline ? ['Noch nicht offline gespeichert', 'Lade den Podcast einmal mit Internet (App: Reiter „Offline“, „Laden“).'] : ['Laden fehlgeschlagen', 'Bitte später mit Internet noch einmal versuchen.']}); }
       try { return await KK_POD.entpacken(buf); }
       catch (e) {
         if (e.meldung) throw e;
