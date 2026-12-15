@@ -604,7 +604,7 @@ function fachInhaltHtml(){
       const z = f.zettel.find(x => x.nr === nr), c = f.cheats.find(x => x.nr === nr);
       const titel = (z || c) ? (z || c).titel : ((f.themen.find(t => t.nr === nr) || {}).titel || ((f.podPakete || []).find(v => v.nr === nr) || {}).titel || '');
       return `<li class="zrow"><div class="zkopf"><span class="nr">${nr}</span><span class="t">${esc(titel.replace(/^\d+\s*[_.:-]?\s*/, ''))}</span></div>
-        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK && (f.podcasts || []).some(p => p.nr === nr) ? `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}')">${ICO.ohr} Podcast anhören</button>` : ''}${window.__KK ? (l => l.map(v => `<button class="zweit pod" type="button" onclick="location.href='podcast.html?id=${esc(v.id)}'">${ICO.ohr} ${l.length > 1 ? esc(v.titel) : 'Podcast mit Tafel'}</button>`).join(''))((f.podPakete || []).filter(v => v.nr === nr)) : ''}</div></li>`;
+        <div class="zknoepfe">${z ? `<button class="zweit lang" type="button" onclick="zeigeZettel(${fi},'${nr}',false)">Lernzettel</button>` : ''}${c ? `<button class="zweit kurz" type="button" onclick="zeigeZettel(${fi},'${nr}',true)">Cheat Sheet</button>` : ''}${!window.__KK ? (l => l.map((p, k) => `<button class="zweit pod" type="button" onclick="spielePodcast(${fi},'${nr}',${k})">${ICO.ohr} ${l.length > 1 ? esc(p.titel) : 'Podcast anhören'}</button>`).join(''))((f.podcasts || []).filter(p => p.nr === nr)) : ''}${window.__KK ? (l => l.map(v => `<button class="zweit pod" type="button" onclick="location.href='podcast.html?id=${esc(v.id)}'">${ICO.ohr} ${l.length > 1 ? esc(v.titel) : 'Podcast mit Tafel'}</button>`).join(''))((f.podPakete || []).filter(v => v.nr === nr)) : ''}</div></li>`;
     }).join('');
     // 2. Themen mit Status (weniger wichtig), Schwächen darunter
     const themen = f.themen.map(t => `<li><span class="nr">${t.nr}</span><span class="t">${esc(t.titel)}${istFaellig(f, t) ? ' <span class="countdown warn">fällig</span>' : ''}</span><span class="pill ${t.status}">${t.status}</span></li>`).join('');
@@ -624,8 +624,8 @@ function fachInhaltHtml(){
   }).join('');
 }
 /* Lernpodcast abspielen (Datei liegt mit der Handy-Seite veröffentlicht unter podcasts/…; in der Offline-App nicht vorhanden) */
-function spielePodcast(fi, nr){
-  const f = FAECHER[fi], p = (f.podcasts || []).find(x => x.nr === nr); if (!p) return;
+function spielePodcast(fi, nr, k){
+  const f = FAECHER[fi], p = (f.podcasts || []).filter(x => x.nr === nr)[k || 0]; if (!p) return;
   let box = document.getElementById('podspieler');
   if (!box) { box = document.createElement('div'); box.id = 'podspieler'; box.className = 'podspieler'; document.body.appendChild(box); }
   box.innerHTML = `<div class="kopf"><b>🎧 ${esc(f.kurz)} ${esc(nr)}</b><span>${esc(p.titel)}</span><button type="button" aria-label="Schließen" onclick="this.closest('.podspieler').remove()">${ICO.zu}</button></div>
